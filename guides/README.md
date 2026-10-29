@@ -42,6 +42,7 @@ Benchmarked, fully tuned recipes for serving a specific state-of-the-art model o
 * [Kimi-K3.1-Pro](./models/kimi-k3-1/README.md) - `Kimi-K3.1-Pro` on NVIDIA GB300 GPUs via vLLM using 3P1D P/D disaggregation (`3× TP=8 × EP=8` Prefill + `1× DP=16 × EP=16` Decode), DSpark speculative decoding, NIXL + Mooncake RDMA KV cache sharing, and ZMQ precise prefix-cache routing, alongside TPU 7x via SGLang using 480K long-context multi-host parallelism (`TP=32 × EP=8`) with prefix-aware routing and HiCache host-DRAM KV offloading.
 * [NVIDIA Nemotron 3 Ultra](./models/nemotron-3-ultra/README.md) - `NVIDIA-Nemotron-3-Ultra-550B` on H200, optimized for agentic code generation: P/D disaggregation with CPU KV offloading and coding-agent client configs.
 * [Qwen3.5-397B](./models/qwen3-5-397b/README.md) - `Qwen/Qwen3.5-397B-A17B-FP8` on TPU 7x with Torch TPU, optimized for agentic code generation: prefix-aware routing, tiered prefix cache (host KV offloading), and TPU Sync P/D disaggregation.
+* [Qwen3.8-27B](./models/qwen3-8-27b/README.md) - `Qwen/Qwen3.8-27B-FP8` on H100, one GPU per replica: hybrid-attention model with MTP speculative decoding and tiered prefix cache (CPU, or CPU plus shared-filesystem KV offloading).
 
 ## Operations
 

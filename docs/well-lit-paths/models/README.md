@@ -11,6 +11,7 @@ self-contained deployment and backs it with benchmark results.
 - **[Kimi-K3.1-Pro](../../../guides/models/kimi-k3-1/README.md)**: `Kimi-K3.1-Pro` on NVIDIA GB300 GPUs via vLLM using 3P1D P/D disaggregation (`3× TP=8 × EP=8` Prefill + `1× DP=16 × EP=16` Decode), DSpark speculative decoding, NIXL + Mooncake RDMA KV cache sharing, and ZMQ precise prefix-cache routing, alongside TPU 7x via SGLang using 480K long-context multi-host parallelism (`TP=32 × EP=8`) with prefix-aware routing and HiCache host-DRAM KV offloading.
 - **[NVIDIA Nemotron 3 Ultra](../../../guides/models/nemotron-3-ultra/README.md)** *(optimized for agentic workloads)*: `NVIDIA-Nemotron-3-Ultra-550B` on H200 — P/D disaggregation with disaggregation-aware prefix-cache routing and CPU KV offloading, plus ready-to-use coding-agent client configs.
 - **[Qwen3.5-397B](../../../guides/models/qwen3-5-397b/README.md)** *(optimized for agentic workloads)*: `Qwen3.5-397B-A17B-FP8` on TPU 7x with Torch TPU — prefix-aware routing and host-DRAM KV offloading, with a TPU Sync P/D-disaggregated configuration.
+- **[Qwen3.8-27B](../../../guides/models/qwen3-8-27b/README.md)**: `Qwen3.8-27B-FP8` on H100 — one GPU per replica with MTP speculative decoding, tiered prefix-cache routing, and native KV offloading to CPU RAM and a shared filesystem tier.
 
 ## Agentic Workloads
 
