@@ -30,6 +30,12 @@ OVERLAYS = [
     "guides/tiered-prefix-cache/modelserver/amd/vllm/native/fs/base",
     "guides/tiered-prefix-cache/modelserver/amd/vllm/native/fs/amd-ci",
 ]
+PD_MORIIO_OVERLAYS = [
+    "guides/pd-disaggregation/modelserver/amd/vllm/moriio/base",
+    "guides/pd-disaggregation/modelserver/amd/vllm/moriio/amd-ci",
+    "guides/pd-disaggregation/modelserver/amd/vllm/moriio/amd-ci-1p1d-tp8",
+]
+PD_ROLES = ["prefill", "decode"]
 MODEL = "Qwen/Qwen3-32B"
 
 
@@ -87,6 +93,33 @@ def flag_values(tokens: list[str], flag: str) -> list[str]:
 @pytest.mark.parametrize("overlay", OVERLAYS)
 def test_qwen3_amd_vllm_overlay_enables_tool_and_reasoning_parsers(overlay: str) -> None:
     argv = serve_argv(render(overlay))
+    tokens = serve_tokens(argv)
+
+    assert MODEL in argv
+    assert tokens.count("--enable-auto-tool-choice") == 1
+    assert flag_values(tokens, "--tool-call-parser") == ["hermes"]
+    assert flag_values(tokens, "--reasoning-parser") == ["qwen3"]
+
+
+def role_argv(rendered: str, role: str) -> list[str]:
+    """argv of the modelserver container in one DisaggregatedSet role."""
+    roles = {
+        r["name"]: r
+        for doc in yaml.safe_load_all(rendered)
+        if doc and doc.get("kind") == "DisaggregatedSet"
+        for r in doc["spec"]["roles"]
+    }
+    assert role in roles, f"DisaggregatedSet role {role!r} missing; found {sorted(roles)}"
+    containers = roles[role]["spec"]["leaderWorkerTemplate"]["workerTemplate"]["spec"]["containers"]
+    container = next((c for c in containers if c["name"] == "modelserver"), None)
+    assert container is not None, f"role {role!r} has no modelserver container"
+    return [str(a) for a in (container.get("command") or []) + (container.get("args") or [])]
+
+
+@pytest.mark.parametrize("role", PD_ROLES)
+@pytest.mark.parametrize("overlay", PD_MORIIO_OVERLAYS)
+def test_qwen3_amd_vllm_pd_moriio_role_enables_tool_and_reasoning_parsers(overlay: str, role: str) -> None:
+    argv = role_argv(render(overlay), role)
     tokens = serve_tokens(argv)
 
     assert MODEL in argv
