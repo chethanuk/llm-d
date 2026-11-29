@@ -53,15 +53,8 @@ def render(overlay: str) -> str:
     return result.stdout
 
 
-def serve_argv(rendered: str) -> list[str]:
-    """argv of the modelserver container, with a shell script entrypoint unpacked."""
-    container = next(
-        c
-        for doc in yaml.safe_load_all(rendered)
-        if doc and doc.get("kind") == "Deployment"
-        for c in doc["spec"]["template"]["spec"]["containers"]
-        if c["name"] == "modelserver"
-    )
+def container_argv(container: dict) -> list[str]:
+    """argv of a container, with a shell script entrypoint unpacked."""
     command = [str(a) for a in container.get("command") or []]
     args = [str(a) for a in container.get("args") or []]
     if command[-1:] == ["-c"]:
@@ -77,6 +70,22 @@ def serve_argv(rendered: str) -> list[str]:
     return command + args
 
 
+def serve_argv(rendered: str) -> list[str]:
+    """argv of the Deployment modelserver container."""
+    container = next(
+        (
+            c
+            for doc in yaml.safe_load_all(rendered)
+            if doc and doc.get("kind") == "Deployment"
+            for c in doc["spec"]["template"]["spec"]["containers"]
+            if c["name"] == "modelserver"
+        ),
+        None,
+    )
+    assert container is not None, "no Deployment modelserver container found"
+    return container_argv(container)
+
+
 def serve_tokens(argv: list[str]) -> list[str]:
     """Split "--flag=value" so it reads the same as "--flag value"."""
     tokens = []
@@ -90,15 +99,21 @@ def flag_values(tokens: list[str], flag: str) -> list[str]:
     return [tokens[i + 1] if i + 1 < len(tokens) else None for i, t in enumerate(tokens) if t == flag]
 
 
-@pytest.mark.parametrize("overlay", OVERLAYS)
-def test_qwen3_amd_vllm_overlay_enables_tool_and_reasoning_parsers(overlay: str) -> None:
-    argv = serve_argv(render(overlay))
+def assert_tool_and_reasoning_parsers(argv: list[str]) -> None:
     tokens = serve_tokens(argv)
 
     assert MODEL in argv
-    assert tokens.count("--enable-auto-tool-choice") == 1
+    # Check the unsplit argv: "--enable-auto-tool-choice=false" must not count as enabled.
+    assert argv.count("--enable-auto-tool-choice") == 1
+    assert not [a for a in argv if a.startswith("--enable-auto-tool-choice=")]
     assert flag_values(tokens, "--tool-call-parser") == ["hermes"]
     assert flag_values(tokens, "--reasoning-parser") == ["qwen3"]
+
+
+@pytest.mark.parametrize("overlay", OVERLAYS)
+def test_qwen3_amd_vllm_overlay_enables_tool_and_reasoning_parsers(overlay: str) -> None:
+    argv = serve_argv(render(overlay))
+    assert_tool_and_reasoning_parsers(argv)
 
 
 def role_argv(rendered: str, role: str) -> list[str]:
@@ -113,16 +128,11 @@ def role_argv(rendered: str, role: str) -> list[str]:
     containers = roles[role]["spec"]["leaderWorkerTemplate"]["workerTemplate"]["spec"]["containers"]
     container = next((c for c in containers if c["name"] == "modelserver"), None)
     assert container is not None, f"role {role!r} has no modelserver container"
-    return [str(a) for a in (container.get("command") or []) + (container.get("args") or [])]
+    return container_argv(container)
 
 
 @pytest.mark.parametrize("role", PD_ROLES)
 @pytest.mark.parametrize("overlay", PD_MORIIO_OVERLAYS)
 def test_qwen3_amd_vllm_pd_moriio_role_enables_tool_and_reasoning_parsers(overlay: str, role: str) -> None:
     argv = role_argv(render(overlay), role)
-    tokens = serve_tokens(argv)
-
-    assert MODEL in argv
-    assert tokens.count("--enable-auto-tool-choice") == 1
-    assert flag_values(tokens, "--tool-call-parser") == ["hermes"]
-    assert flag_values(tokens, "--reasoning-parser") == ["qwen3"]
+    assert_tool_and_reasoning_parsers(argv)
