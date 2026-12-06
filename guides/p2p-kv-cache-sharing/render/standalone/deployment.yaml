@@ -26,7 +26,10 @@ spec:
       containers:
         - name: vllm-render
           # GPU-less vLLM image; `vllm launch render` only tokenizes, no weights.
-          image: docker.io/vllm/vllm-openai-cpu:v0.23.0
+          # Keep the tag at the GPU model server's vLLM release
+          # (modelserver/gpu/vllm/base): chat rendering changes between
+          # releases, and token IDs that differ from the engine's miss its KV blocks.
+          image: docker.io/vllm/vllm-openai-cpu:v0.32.0
           imagePullPolicy: IfNotPresent
           command: ["vllm", "launch", "render"]
           args:
