@@ -314,6 +314,8 @@ export MONITORING_VALUES="-f ${REPO_ROOT}/guides/recipes/router/features/monitor
 
 **Deploy the router** in [Standalone Mode](../../../docs/architecture/router/proxy.md), with an Envoy sidecar in front of the router. Keep the release name `${GUIDE_NAME}`: the verification steps look up the `${GUIDE_NAME}-epp` Service by that name. To front the router with a Kubernetes Gateway instead, see Gateway Mode in the [Optimized Baseline](../../optimized-baseline/README.md#1-deploy-the-llm-d-router).
 
+The model servers publish KV events with a model-only topic, which needs Router v1.1.0 or later. The `guides/env.sh` default meets this; don't pin `ROUTER_CHART_VERSION` to an older release.
+
 <!-- guide:deploy.standalone start -->
 ```bash
 helm install ${GUIDE_NAME} \
