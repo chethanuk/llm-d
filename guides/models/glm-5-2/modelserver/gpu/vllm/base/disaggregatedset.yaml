@@ -154,7 +154,7 @@ spec:
                       # rank to land publishers on contiguous local ports
                       # (5557..5557+DP_SIZE_LOCAL-1). See llm-d-router#2227.
                       KV_EVENTS_BASE=$((5557 - START_RANK))
-                      KV_EVENTS_ARGS="--kv-events-config {\"enable_kv_cache_events\":true,\"publisher\":\"zmq\",\"endpoint\":\"tcp://*:${KV_EVENTS_BASE}\",\"topic\":\"kv@${POD_IP}:8000@zai-org/GLM-5.2-FP8\"}"
+                      KV_EVENTS_ARGS="--kv-events-config {\"enable_kv_cache_events\":true,\"publisher\":\"zmq\",\"endpoint\":\"tcp://*:${KV_EVENTS_BASE}\",\"topic\":\"kv@zai-org/GLM-5.2-FP8\"}"
                     fi
                     BLOCK_SIZE_ARGS=""
                     if [ -n "${KV_BLOCK_SIZE:-}" ]; then
@@ -192,10 +192,6 @@ spec:
                       --enable-auto-tool-choice \
                       --shutdown-timeout=45
                 env:
-                  - name: POD_IP
-                    valueFrom:
-                      fieldRef:
-                        fieldPath: status.podIP
                   - name: HF_TOKEN
                     valueFrom:
                       secretKeyRef:
@@ -516,7 +512,7 @@ spec:
                       # rank to land publishers on contiguous local ports
                       # (5557..5557+DP_SIZE_LOCAL-1). See llm-d-router#2227.
                       KV_EVENTS_BASE=$((5557 - START_RANK))
-                      KV_EVENTS_ARGS="--kv-events-config {\"enable_kv_cache_events\":true,\"publisher\":\"zmq\",\"endpoint\":\"tcp://*:${KV_EVENTS_BASE}\",\"topic\":\"kv@${POD_IP}:8000@zai-org/GLM-5.2-FP8\"}"
+                      KV_EVENTS_ARGS="--kv-events-config {\"enable_kv_cache_events\":true,\"publisher\":\"zmq\",\"endpoint\":\"tcp://*:${KV_EVENTS_BASE}\",\"topic\":\"kv@zai-org/GLM-5.2-FP8\"}"
                     fi
                     BLOCK_SIZE_ARGS=""
                     if [ -n "${KV_BLOCK_SIZE:-}" ]; then
@@ -555,10 +551,6 @@ spec:
                       ${KV_CACHE_MEMORY_BYTES:+--kv-cache-memory-bytes=$KV_CACHE_MEMORY_BYTES} \
                       --shutdown-timeout=45
                 env:
-                  - name: POD_IP
-                    valueFrom:
-                      fieldRef:
-                        fieldPath: status.podIP
                   - name: HF_TOKEN
                     valueFrom:
                       secretKeyRef:

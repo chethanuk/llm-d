@@ -229,6 +229,8 @@ export ACCELERATOR_VALUES="-f ${REPO_ROOT}/guides/${GUIDE_NAME}/router/npu.rbln.
 
 **Deploy the router** in [Standalone Mode](../../docs/architecture/router/proxy.md), with an Envoy sidecar in front of the router. The release name `${GUIDE_NAME}` is mandatory: the `InferencePool` selector matches a guide label that pairs with this release. To front the router with a Kubernetes Gateway instead, see Gateway Mode in the [Optimized Baseline](../optimized-baseline/README.md#1-deploy-the-llm-d-router).
 
+The model servers publish KV events with a model-only topic, which needs Router v1.1.0 or later. The `guides/env.sh` default meets this; don't pin `ROUTER_CHART_VERSION` to an older release.
+
 <!-- guide:deploy.standalone start -->
 ```bash
 helm install ${GUIDE_NAME} \
@@ -523,7 +525,9 @@ If the requests are spread evenly and hit rates stay near zero, the router is no
 
 ## How It Works
 
-1. **Model server pods publish KV-cache events** — each pod (vLLM or SGLang) runs with `--kv-events-config '{...,"publisher":"zmq","endpoint":"$(KV_EVENTS_ENDPOINT)","topic":"kv@$(POD_IP):$(POD_PORT)@<model>"}'` and `KV_EVENTS_ENDPOINT=tcp://*:5556`, binding its own ZMQ socket. On every KV block allocation/eviction, the server emits a ZMQ message. Every vLLM overlay additionally binds a ZMQ ROUTER socket on port 5559 (`KV_EVENTS_REPLAY_ENDPOINT`) and retains the last 10,000 event batches in an in-memory replay buffer for index recovery; SGLang has no replay buffer.
+1. **Model server pods publish KV-cache events** — each pod (vLLM or SGLang) runs with `--kv-events-config '{...,"publisher":"zmq","endpoint":"$(KV_EVENTS_ENDPOINT)","topic":"kv@<model>"}'` and `KV_EVENTS_ENDPOINT=tcp://*:5556`, binding its own ZMQ socket.
+   On every KV block allocation/eviction, the server emits a ZMQ message. Every vLLM overlay additionally binds a ZMQ ROUTER socket on port 5559 (`KV_EVENTS_REPLAY_ENDPOINT`) and retains the last 10,000 event batches in an in-memory replay buffer for index recovery; SGLang has no replay buffer.
+   With pod discovery, the router (v1.1.0 or later) keys each pod's events by the endpoint it discovered for that pod, so the topic carries only the model name.
 2. **Router subscribes per pod** — pod discovery (`kvEventsConfig.discoverPods: true`) registers the `precise-prefix-cache-producer` as an extractor on the data-layer `endpoint-notification-source`, so each router replica installs a ZMQ subscriber per model server pod independently. See [Index recovery](#index-recovery) for how a router that starts against warm model servers rebuilds the index.
 3. **Router indexes only prefix-shaped cache groups** — vLLM tags each event with its cache group. The router indexes stores from full-attention groups (`full_attention`, `mla_attention`, `sink_full_attention`) whose hashes cover a contiguous token span, and skips groups such as sliding-window attention whose blocks do not form a prefix.
    Hybrid-attention models therefore index correctly instead of reporting false prefix residency; skipped events are counted in `llm_d_epp_kv_cache_events_stores_skipped_total{cache_kind,reason}`. The models in this guide use full attention only, so nothing is skipped.
