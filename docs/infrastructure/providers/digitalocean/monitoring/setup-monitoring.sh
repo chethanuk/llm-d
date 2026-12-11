@@ -41,6 +41,20 @@ print_header() {
     echo ""
 }
 
+# Succeed if our release exists, fail if helm reports it not found, and abort on any
+# other helm error so an unreachable cluster never looks like "not installed"
+release_exists() {
+    local out
+    if out="$(helm status "${RELEASE_NAME}" -n "${NAMESPACE}" 2>&1)"; then
+        return 0
+    fi
+    if [[ "${out}" == *"release: not found"* ]]; then
+        return 1
+    fi
+    print_error "helm status ${RELEASE_NAME} failed: ${out}"
+    exit 1
+}
+
 # Usage information
 usage() {
     echo "Usage: $0 [OPTIONS]"
@@ -175,7 +189,7 @@ prometheusOperator:
 EOF
 
     # Check if release already exists
-    if helm list -n ${NAMESPACE} | grep -q ${RELEASE_NAME}; then
+    if release_exists; then
         print_warning "Prometheus stack already installed. Upgrading..."
 
         # Clean up any incomplete installations
@@ -329,21 +343,31 @@ uninstall_monitoring() {
     print_status "Uninstalling P/D Disaggregation Monitoring..."
 
     # Remove Helm release
-    if helm list -n ${NAMESPACE} | grep -q ${RELEASE_NAME}; then
+    if release_exists; then
         helm uninstall ${RELEASE_NAME} -n ${NAMESPACE}
         print_success "Prometheus stack uninstalled"
     fi
 
-    # Remove ServiceMonitors
-    kubectl delete servicemonitors -n ${NAMESPACE} --all --ignore-not-found=true
-
-    # Remove namespace
-    kubectl delete namespace ${NAMESPACE} --ignore-not-found=true
+    # Remove only the objects this script created; other releases may share the namespace
+    kubectl delete servicemonitors -n ${NAMESPACE} --ignore-not-found=true \
+        llm-d-pd-epp-metrics llm-d-pd-prefill-metrics llm-d-pd-decode-metrics
+    kubectl delete configmap inference-gateway-dashboard -n ${NAMESPACE} --ignore-not-found=true
+    # helm uninstall leaves the Prometheus and Alertmanager StatefulSet volumes behind
+    kubectl delete pvc -n ${NAMESPACE} -l "app.kubernetes.io/instance in (${RELEASE_NAME}-kube-prometheus-prometheus,${RELEASE_NAME}-kube-prometheus-alertmanager)"
 
     # Clean up local files
     rm -f prometheus-pd-values.yaml
 
-    print_success "✅ Monitoring stack completely removed"
+    # Remove namespace unless another Helm release (e.g. the observability recipe's) still lives there
+    local other_releases
+    other_releases="$(helm list -n "${NAMESPACE}" -q --deployed --failed --pending --uninstalling)"
+    if [[ -n "${other_releases}" ]]; then
+        print_warning "Keeping namespace ${NAMESPACE}; it still holds Helm releases: ${other_releases//$'\n'/ }"
+        print_success "✅ Monitoring stack removed"
+    else
+        kubectl delete namespace ${NAMESPACE} --ignore-not-found=true
+        print_success "✅ Monitoring stack completely removed"
+    fi
 }
 
 # Parse command line arguments
