@@ -176,7 +176,7 @@ Condensed from the decode role in `guides/pd-disaggregation/modelserver/gpu/vllm
 ```yaml
 containers:
 - name: modelserver
-  image: docker.io/vllm/vllm-openai:v0.30.0
+  image: docker.io/vllm/vllm-openai:v0.34.0
   ports:
   - containerPort: 8200
     name: modelserver

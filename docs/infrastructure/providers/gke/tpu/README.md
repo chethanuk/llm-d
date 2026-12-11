@@ -126,7 +126,7 @@ A TPU pod describes the slice it needs with two node selectors (accelerator and 
 | `cloud.google.com/gke-tpu-topology` | `2x4` | `2x2x1` (one host) · `2x2x2` (two hosts, LeaderWorkerSet) · omitted with [dynamic slicing](../README.md#tpu-dynamic-slicing-on-gke), where Kueue places the slice |
 | Resource request | `google.com/tpu: 8` | `google.com/tpu: 4` (8 devices) |
 | Parallelism | TP × DP = 8 | TP × DP = 8 (see [§1](#chip-device-slice)) |
-| Container image | [`vllm/vllm-torchtpu:v0.29.0`](https://hub.docker.com/r/vllm/vllm-torchtpu) via the `torch-tpu-vllm` image component | same |
+| Container image | [`vllm/vllm-torchtpu:v0.33.0`](https://hub.docker.com/r/vllm/vllm-torchtpu) via the `torch-tpu-vllm` image component | same |
 | Checkpoints | Hugging Face; INT8 / AWQ INT4 | Hugging Face; FP8 |
 | Model weights on disk | Node cache (`hostPath /var/cache/huggingface`, the `gke-model-cache-hostpath` component): downloaded once per node, kept across pod restarts. Boot disk ≥ 200 GB for Qwen3-32B | same; ≥ 1 TB for the 406 GB Qwen3.5-397B checkpoint |
 | Startup | Weight load + XLA compile. Persist the compile cache; size `startupProbe` for the cold case | same |
