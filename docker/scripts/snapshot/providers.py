@@ -48,14 +48,15 @@ class GKESnapshotProvider:
         target_path = pathlib.Path(os.path.expanduser(self.cache_dir))
         try:
             if target_path.exists():
-                if target_path.is_file() or target_path.is_symlink():
-                    target_path.unlink()
-                else:
+                # is_dir() follows symlinks, so a symlinked cache dir is emptied, not unlinked.
+                if target_path.is_dir():
                     for child in target_path.iterdir():
                         if child.is_file() or child.is_symlink():
                             child.unlink()
                         else:
                             shutil.rmtree(child)
+                else:
+                    target_path.unlink()
         except OSError as e:
             raise SnapshotError(f"Could not delete locally stored weights at {target_path}: {e}") from e
 

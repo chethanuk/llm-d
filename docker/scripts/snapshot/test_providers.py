@@ -93,6 +93,33 @@ class TestClearCache(unittest.TestCase):
             self.assertFalse(os.path.exists(other_file))
             self.assertTrue(os.path.exists(tmpdir))
 
+    def test_clear_cache_empties_symlinked_cache_dir_and_keeps_link(self):
+        for source in ("cache_dir", "env"):
+            with self.subTest(source=source), tempfile.TemporaryDirectory() as tmpdir:
+                target = os.path.join(tmpdir, "target")
+                os.makedirs(os.path.join(target, "models--org--repo"))
+                with open(os.path.join(target, "models--org--repo", "weights.bin"), "w") as f:
+                    f.write("dummy content")
+                with open(os.path.join(target, "weights.bin"), "w") as f:
+                    f.write("weights")
+                outside = os.path.join(tmpdir, "outside")
+                os.makedirs(outside)
+                open(os.path.join(outside, "keep.txt"), "w").close()
+                os.symlink(outside, os.path.join(target, "link-to-outside"))
+                link = os.path.join(tmpdir, "cache")
+                os.symlink(target, link)
+
+                if source == "cache_dir":
+                    GKESnapshotProvider(cache_dir=link).clear_cache()
+                else:
+                    with patch.dict(os.environ, {"MODEL_CACHE_DIR": link}):
+                        GKESnapshotProvider().clear_cache()
+
+                self.assertTrue(os.path.islink(link))
+                self.assertTrue(os.path.isdir(target))
+                self.assertEqual(os.listdir(target), [])
+                self.assertTrue(os.path.exists(os.path.join(outside, "keep.txt")))
+
     def test_clear_cache_empty_directory(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             provider = GKESnapshotProvider(cache_dir=tmpdir)
