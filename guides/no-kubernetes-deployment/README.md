@@ -29,6 +29,8 @@ and run.
 | [`router/epp/config.yaml`](./router/epp/config.yaml)       | EPP plugin config (optimized-baseline plugin set + file-discovery) |
 | [`router/epp/endpoints.yaml`](./router/epp/endpoints.yaml) | The endpoints file the EPP watches                                 |
 | [`router/envoy/envoy.yaml`](./router/envoy/envoy.yaml)     | Envoy config: ext_proc to EPP, ORIGINAL_DST to vLLM                |
+| [`router/epp/config-precise.yaml`][config-precise]         | EPP plugin config for precise prefix cache routing                 |
+| [`router/epp/endpoints-precise.yaml`][endpoints-precise]   | Endpoints file: two replicas, one KV-events port each              |
 
 ## Default configuration
 
@@ -299,6 +301,140 @@ The EPP logs `endpoints file changed, reloading` and reconciles the pool.
 Plain in-place edits also work for most editors but are less robust — see
 the troubleshooting section of the [blog post][blog-troubleshooting].
 
+## Precise prefix cache routing
+
+[`router/epp/config-precise.yaml`](./router/epp/config-precise.yaml) runs the
+plugin set of the [precise-prefix-cache-routing guide](../precise-prefix-cache-routing/README.md):
+the EPP subscribes to each vLLM worker's KV-cache events over ZMQ and sends a
+request to the worker that already holds its prefix blocks. It needs router
+v1.1.0 or later: an older EPP ignores `zmqPort` without an error and
+subscribes every entry to `address:5556`.
+
+Run two workers as in step 2, `vllm-0` and `vllm-1` (`--gpus '"device=2,3"'`
+for `vllm-1`). A container keeps the
+arguments it was created with, so remove any running worker first
+(`docker rm -f vllm-0 vllm-1 2>/dev/null || true`). Add a trailing `\` to the last line of the
+step-2 `docker run` command and append these lines to it:
+
+```bash
+    --enable-scale-out \
+    --block-size=64 \
+    --kv-events-config '{"enable_kv_cache_events":true,"publisher":"zmq","endpoint":"tcp://*:5556","topic":"kv@Qwen/Qwen3-32B"}'
+```
+
+`--block-size` must equal `blockSizeTokens` in the config, and
+`--enable-scale-out` serves the `/v1/*/render` endpoints the EPP tokenizes
+with. It also serves `/v1/*/derender` and `/inference/v1/generate`, which takes
+raw token IDs, on the inference port, so publish that port no wider than the
+clients need. Step 2's `-p 8000:8000` publishes it on every interface; when
+Envoy runs on the same host, `-p 127.0.0.1:8000:8000` is enough. Rendering runs on the workers and takes CPU from inference. The config assumes one engine per container (`--data-parallel-size` 1).
+For a model other than `Qwen/Qwen3-32B`, change it in the topic, in
+`modelName` in `config-precise.yaml`, and in `labels.model` of every entry in
+`endpoints-precise.yaml`.
+
+Publish each worker's HTTP and ZMQ ports on loopback, replacing step 2's
+`-p 8000:8000`: `-p 127.0.0.1:8000:8000 -p 127.0.0.1:5556:5556` for `vllm-0`,
+`-p 127.0.0.1:8001:8000 -p 127.0.0.1:5557:5556` for `vllm-1`. KV events carry prompt
+token IDs on an unauthenticated socket, so keep the publisher ports reachable
+from the EPP host only. Other containers and local users on that host can
+still reach them, so run only trusted workloads there. Use Docker 28.3.3 or later: before 28.0.0, hosts on the
+same network segment can reach ports published on `127.0.0.1`, and in
+28.2.0 to 28.3.2 a `firewalld` reload can expose them again (CVE-2025-54388).
+
+Once both workers have loaded the model, check that each answers a render
+with token IDs:
+
+```bash
+for target in 127.0.0.1:8000 127.0.0.1:8001; do
+  curl -sS -X POST "http://${target}/v1/completions/render" \
+      -H 'Content-Type: application/json' \
+      -d "{\"model\": \"${MODEL}\", \"prompt\": \"render check\"}" \
+    | grep -q '"token_ids"' && echo "OK: ${target}" || echo "FAIL: ${target}"
+done
+```
+
+Then swap in the precise configs. The EPP reads `config.yaml` only at
+startup, so stop it while copying. With the Option B binary, stop the
+`./bin/epp` process in place of `docker stop epp` and rerun the step-4 command
+in place of `docker start epp`:
+
+```bash
+docker stop epp
+sudo cp router/epp/config-precise.yaml    /etc/epp/config.yaml
+sudo cp router/epp/endpoints-precise.yaml /etc/epp/endpoints.yaml
+docker start epp
+```
+
+Each entry in [`router/epp/endpoints-precise.yaml`](./router/epp/endpoints-precise.yaml)
+sets `zmqPort`, the host port of that worker's publisher. Without it, entries
+that share an address all subscribe to `address:5556`, and the blocks
+published there are credited to every one of them, so every entry that shares
+an address must set `zmqPort`. After the swap, the EPP log shows one
+`Connected subscriber socket` line per worker, each with its own port. An
+endpoint with `zmqPort` gets live events only. Blocks a worker caches while
+the EPP is stopped or reconnecting stay unknown, and its evictions go unseen,
+so the index can keep crediting blocks the worker has dropped until the worker
+restarts and the EPP clears that worker's state. A restarted or recreated
+worker usually needs no action: its event sequence starts again from zero, and
+the EPP drops that worker's blocks when it sees the sequence go backwards. That
+check misses a restart whose first events the EPP does not receive, so to force
+a clean state, restart the EPP. This empties the index for every worker, since
+there is no replay to rebuild it from.
+
+With one worker per host, the endpoints can omit `zmqPort` and get replay:
+the EPP dials port 5556 and replays from port 5559. Docker-published ports
+bypass `ufw` and `INPUT` rules, so before publishing them, drop new
+connections to the publisher ports from anywhere but the EPP host on each
+worker host. The rule assumes Docker's default iptables firewall backend:
+
+```bash
+sudo iptables -I DOCKER-USER -p tcp -m conntrack --ctstate NEW --ctorigdst <worker-ip> --ctorigdstport 5556:5559 ! --ctorigsrc <epp-ip> -j DROP
+```
+
+Insert it once; `iptables -C` with the same arguments checks whether it is
+there. It does not survive a reboot, so add it again once Docker has created
+the `DOCKER-USER` chain, for example from a unit that runs after `docker.service`. Saving the whole ruleset with
+`netfilter-persistent save` would also restore Docker's own rules, with stale
+container addresses, before Docker starts. A worker with a restart policy
+publishes its ports as soon as Docker starts, so they stay open until the rule
+is back; check it with `iptables -C` before relying on it. The rule matches
+new connections only, so a connection opened before it is loaded, for example
+in that window, survives it. Restart the workers after adding the rule to
+close such connections.
+
+Then recreate each worker with `"replay_endpoint":"tcp://*:5559"` added to
+`--kv-events-config` and its ports published on its address
+(`-p <worker-ip>:8000:8000 -p <worker-ip>:5556:5556 -p <worker-ip>:5559:5559`).
+Write a copy of `/etc/epp/endpoints.yaml` with each `address` set to the
+worker's host IPv4 address, `port` set to its published HTTP port and
+`zmqPort` deleted, and move it into place as in [Live reload](#live-reload).
+The EPP reloads the file and subscribes to the new endpoints. A restarted
+worker's blocks are cleared and rebuilt from replay, and a restarted EPP
+replays the events the worker still buffers.
+
+On this path, once the workers are recreated, re-run the render check, and in
+it and the request loop below loop over `<worker1-ip>:8000 <worker2-ip>:8000`
+in place of `127.0.0.1:8000 127.0.0.1:8001`.
+
+Send each worker one request with a prompt longer than 64 tokens directly on
+its HTTP port (vLLM publishes full blocks only), then check that the EPP
+receives its events; expect one series per endpoint:
+
+```bash
+prompt=$(printf 'precise prefix cache check %.0s' $(seq 40))
+for target in 127.0.0.1:8000 127.0.0.1:8001; do
+  curl -sS -o /dev/null -w "${target}: %{http_code}\n" "http://${target}/v1/completions" \
+      -H 'Content-Type: application/json' \
+      -d "{\"model\": \"${MODEL}\", \"prompt\": \"${prompt}\", \"max_tokens\": 1}"
+done
+sleep 2
+curl -s http://127.0.0.1:9090/metrics | grep '^llm_d_epp_kv_cache_events_messages_received_total{'
+```
+
+A growing `llm_d_epp_token_producer_render_failures_total` means render
+attempts are failing; a request whose retry also fails is routed without
+cache information.
+
 ## Monitoring
 
 Point your existing Prometheus at the EPP's `--metrics-port`, at each vLLM
@@ -376,3 +512,5 @@ sudo rm -rf /etc/epp /etc/envoy   # if you no longer need the configs
 [blog-endpoints-file]: https://llm-d.ai/blog/running-llm-d-without-kubernetes#1-the-endpoints-file
 [blog-troubleshooting]: https://llm-d.ai/blog/running-llm-d-without-kubernetes#troubleshooting
 [router-repo]: https://github.com/llm-d/llm-d-router
+[config-precise]: ./router/epp/config-precise.yaml
+[endpoints-precise]: ./router/epp/endpoints-precise.yaml
