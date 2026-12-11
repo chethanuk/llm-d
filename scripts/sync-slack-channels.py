@@ -22,6 +22,7 @@ scripts/matrix_common.py.
 
 import argparse
 import difflib
+import json
 import re
 import sys
 from pathlib import Path
@@ -70,11 +71,16 @@ def load_mapping() -> dict:
 def workflow_display_name(path: Path) -> str | None:
     """Return a workflow's display `name:`.
 
-    Only a top-level `name:` (column zero) is the workflow name; the same key
-    nested under jobs or steps names something else entirely.
+    Only the top-level `name:` is the workflow name; the same key nested under
+    jobs or steps names something else entirely. Parsing the YAML, rather than
+    matching the line, drops quotes and trailing comments the way GitHub does.
+    BaseLoader keeps every scalar as text, so `name: on` stays "on" instead of
+    YAML 1.1's True. An empty name means GitHub shows the file path.
     """
-    m = re.search(r"^name:\s*(.+)$", path.read_text(encoding="utf-8"), re.MULTILINE)
-    return m.group(1).strip() if m else None
+    with path.open(encoding="utf-8") as fh:
+        data = yaml.load(fh, Loader=yaml.BaseLoader)
+    name = data.get("name") if isinstance(data, dict) else None
+    return name if isinstance(name, str) and name else None
 
 
 def discover_nightly_names() -> dict[str, str]:
@@ -168,8 +174,9 @@ def generate_trigger_list(mapping: dict, on_disk: dict[str, str]) -> str:
     Skipped workflows are omitted: keeping them would spend trigger entries on
     runs the notifier then discards.
 
-    Names are quoted so a future workflow name containing ':' or '#' cannot
-    silently change the meaning of the generated YAML.
+    Names are written as JSON strings, which YAML reads as double-quoted
+    scalars, so a name containing ':', '#', '"' or '\\' cannot change the
+    meaning of the generated YAML.
     """
     names = sorted(
         on_disk[file_name]
@@ -177,7 +184,7 @@ def generate_trigger_list(mapping: dict, on_disk: dict[str, str]) -> str:
         for file_name in (files or [])
         if file_name in on_disk
     )
-    return "\n".join(f'{ITEM_INDENT}- "{name}"' for name in names)
+    return "\n".join(f"{ITEM_INDENT}- {json.dumps(name, ensure_ascii=False)}" for name in names)
 
 
 def read_notify_workflow() -> str:
