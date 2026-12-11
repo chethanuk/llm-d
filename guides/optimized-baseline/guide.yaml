@@ -283,6 +283,19 @@ verify:
             kubectl get --raw "/api/v1/namespaces/${NAMESPACE}/pods/${pod}:8000/proxy/metrics" \
               | grep -E '^(vllm:prefix_cache_(hits|queries)_total|vllm:request_success_total|sglang:(cache_hit_rate|cached_tokens_total|num_requests_total))' || true
           done
+    systemone:
+      - when: {ACCELERATOR_TYPE: [gpu, amd, cpu], MODEL_SERVER: [vllm]}
+        run: |
+          kubectl run systemone-test --rm -i --restart=Never \
+            --image=${CURL_TEST_IMAGE} \
+            --namespace="${NAMESPACE}" \
+            --env="IP=${IP}" \
+            --env="MODEL=${MODEL}" \
+            -- /bin/sh -c 'curl -sS -w "\nHTTP %{http_code}\n" -X POST "http://${IP}/v1/systemone" \
+              -H "Content-Type: application/json" \
+              -d "{\"model\": \"${MODEL}\", \"state\": \"My card was charged twice for one order.\",
+                \"questions\": {\"team\": {\"type\": \"choice\", \"instructions\": \"Which team should handle this ticket?\",
+                \"criteria\": {\"billing\": \"payments and refunds\", \"shipping\": \"deliveries\"}}}}"'
 
 cleanup:
   modelserver:

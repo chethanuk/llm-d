@@ -512,6 +512,39 @@ The command above reads vLLM and SGLang counters only. For `trtllm-serve`, query
 
 If the requests are spread evenly and hit rates stay near zero, prefix-cache affinity is not taking effect; see [Common failure modes](#common-failure-modes). Performance benchmarks for this configuration are not part of this guide: they live with the model-specific guides.
 
+### 4. Send a decision request
+
+vLLM v0.34.0, the image this guide deploys for `ACCELERATOR_TYPE` `gpu`, `amd` and `cpu`, serves `/v1/systemone`, which answers questions about a text with label probabilities instead of generated text. The router's `systemone-parser` (llm-d-router v1.1.0 and later) is on by default, so this guide routes these requests with no extra configuration. The check below runs only on those three; this section does not cover the other accelerators, `trtllm-serve` or Atom.
+
+<!-- guide:verify.tests.systemone start -->
+<!-- variants:start -->
+<details open data-when="ACCELERATOR_TYPE=gpu,amd,cpu;MODEL_SERVER=vllm">
+<summary><b>NVIDIA GPU / AMD GPU / CPU · vLLM</b></summary>
+
+```bash
+kubectl run systemone-test --rm -i --restart=Never \
+  --image=${CURL_TEST_IMAGE} \
+  --namespace="${NAMESPACE}" \
+  --env="IP=${IP}" \
+  --env="MODEL=${MODEL}" \
+  -- /bin/sh -c 'curl -sS -w "\nHTTP %{http_code}\n" -X POST "http://${IP}/v1/systemone" \
+    -H "Content-Type: application/json" \
+    -d "{\"model\": \"${MODEL}\", \"state\": \"My card was charged twice for one order.\",
+      \"questions\": {\"team\": {\"type\": \"choice\", \"instructions\": \"Which team should handle this ticket?\",
+      \"criteria\": {\"billing\": \"payments and refunds\", \"shipping\": \"deliveries\"}}}}"'
+```
+
+</details>
+<!-- variants:end -->
+<!-- guide:verify.tests.systemone end -->
+
+Expect `HTTP 200` and an `answers` object. Limits:
+
+* **Model:** the request must name `model`. vLLM accepts a request without it, but the router rejects it with `400 model not found in request body`.
+* **Placement:** the router does not tokenize decision requests, so the prefix-cache filter has nothing to match and the token-load scorer counts no tokens for them. They follow the load of other traffic on each pod; decision traffic alone ties the pods and is spread across them.
+* **SGLang:** in v0.5.23, only the Python HTTP server serves `/v1/systemone`. The NVIDIA GPU overlay sets `SGLANG_RUST_SERVER=1`, whose Rust server registers no such route.
+* **Metrics:** the router reads `usage` from the response into its token metrics, labeled `api_surface="unknown"`.
+
 ## Observability & Troubleshooting
 
 Once [metric collection](../../docs/operations/observability/metrics.md) is enabled, use the signals below to operate the optimized baseline under **sustained load in production or benchmark scenarios** (note that the small number of requests in [Verification](#verification) is only a smoke check and does not produce steady-state load or saturation signals):
