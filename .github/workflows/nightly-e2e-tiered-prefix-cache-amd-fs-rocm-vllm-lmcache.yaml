@@ -75,8 +75,13 @@ permissions:
   actions: read
 
 concurrency:
-  group: nightly-e2e-tiered-prefix-cache-amd-rocm-lmcache-fs
-  cancel-in-progress: true
+  # Shared by the four AMD ROCm lanes (cpu/fs x native/lmcache): all stand up in the same
+  # namespace and helm release, so they must not overlap. queue: max keeps every run waiting
+  # in order, up to 100. The default keeps only one waiting run and cancels it when a newer
+  # one arrives, which silently drops a lane because the Slack notifier ignores cancelled runs.
+  group: nightly-e2e-tiered-prefix-cache-amd-rocm
+  cancel-in-progress: false
+  queue: max
 
 jobs:
   nightly:
