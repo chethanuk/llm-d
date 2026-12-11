@@ -50,10 +50,13 @@ def start_prom_port_forward(namespace=MONITORING_NAMESPACE, local_port=9090):
 
 def clear_existing_results():
     print("[*] Clearing previous results lists...")
-    subprocess.run(
+    res = subprocess.run(
         ["kubectl", "-n", NAMESPACE, "exec", REDIS_DEPLOY, "--", "redis-cli", "DEL", "results-list"],
         capture_output=True, text=True
     )
+    if res.returncode != 0 or res.stdout.strip() not in {"0", "1"}:
+        detail = res.stderr.strip() or res.stdout.strip() or "empty Redis response"
+        sys.exit(f"[!] Could not clear results-list: {detail}")
 
 def enqueue_all(model_name=MODEL, max_tokens=80):
     now = int(time.time())
