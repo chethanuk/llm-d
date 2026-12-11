@@ -166,7 +166,7 @@ A replica that starts serving has the state it built itself and the state a sync
 | State | On a replica that starts serving |
 | --- | --- |
 | Model server endpoints and metrics | Complete. Every replica watches and scrapes on its own, and reports Ready only with the endpoint list loaded. |
-| Precise prefix index | A standby that has been running has its own copy. A new replica starts with what the model servers' replay buffers hold, so hit rates dip after a rollout or a scale-up. See [Index recovery](../../../guides/precise-prefix-cache-routing/README.md#index-recovery). |
+| Precise prefix index | A standby that has been running has its own copy. With the default `main` router image, a new replica starts empty and indexes live events only, so hit rates dip after a rollout or a scale-up. See [Index recovery](../../../guides/precise-prefix-cache-routing/README.md#index-recovery). |
 | Approximate prefix index | Holds the prefixes of the requests the replica routed, so it starts empty and hit rates drop until it refills. With a syncer, the replica also reads its peers' recent prefix hashes. |
 | In-flight load per endpoint | Counts the replica's own requests, plus its peers' with a syncer. The requests a stopped replica placed leave its peers' view `stateTTL` after its last publish, even when they still run on the model servers. |
 | Session bindings (`session_id`) | Not shared. A session that moves to another replica is bound again and can land on a different model server. |

@@ -45,7 +45,7 @@ spec:
             # recipes/modelserver/components/graceful-shutdown; raise both together.
             - "--shutdown-timeout=45"
             # Every rank gets this config and adds its data-parallel rank to both ports, so
-            # rank i binds 5556+i and 5560+i; the router dials the same offsets per endpoint.
+            # rank i binds 5556+i and 5560+i; the router dials 5556+i per endpoint.
             - "--kv-events-config"
             - '{"enable_kv_cache_events":true,"publisher":"zmq","endpoint":"$(KV_EVENTS_ENDPOINT)","replay_endpoint":"$(KV_EVENTS_REPLAY_ENDPOINT)","topic":"kv@$(POD_IP):8000@MiniMaxAI/MiniMax-M2.7"}'
           ports:

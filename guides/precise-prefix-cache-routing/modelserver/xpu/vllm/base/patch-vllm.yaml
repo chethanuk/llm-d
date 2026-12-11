@@ -59,8 +59,8 @@ spec:
             # replica can dial each pod's socket independently.
             - name: KV_EVENTS_ENDPOINT
               value: "tcp://*:5556"
-            # Replay buffer: the router asks for buffered events here on connect
-            # and after a sequence gap (podDiscoveryConfig.replaySocketPort).
+            # Replay buffer for v1.0.0 and v1.1.0 routers, which still request replays.
+            # The router's main image ignores it; see Index recovery.
             - name: KV_EVENTS_REPLAY_ENDPOINT
               value: "tcp://*:5559"
             # Disable vLLM usage telemetry — its writes to /.config fail

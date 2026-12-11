@@ -68,19 +68,15 @@ router:
                 # tracing: true
                 podDiscoveryConfig:
                   socketPort: 5556
-                  # Replay buffered events on connect and after a sequence gap.
-                  # Every vLLM overlay binds this ZMQ ROUTER socket
-                  # (KV_EVENTS_REPLAY_ENDPOINT); the SGLang values drop it.
-                  # The NPU overlay's four ranks take 5556-5559 for events.
-                  replaySocketPort: 5560
                   # Subscribe only to pool members that publish KV events, e.g.
                   # prefill pods in a P/D pool. Empty (default) matches every pod.
                   # podLabelSelector: "llm-d.ai/role=prefill"
                   # EXPERIMENTAL: warm the index from a vLLM KV-event snapshot
-                  # instead of a full replay. Requires vllm-project/vllm#57789
+                  # on joining mid-stream and after a gap or restart. Requires vllm-project/vllm#57789
                   # (unreleased); upgrade the router before setting
                   # `snapshot_endpoint` on vLLM, or the router cannot decode
                   # the engine's event batches.
+                  # Ranks bind 5556-5559 (events) and 5560-5563 (replay); pick a base port above 5563.
                   # snapshotSocketPort: <port>
           - type: inflight-load-producer
             parameters:
