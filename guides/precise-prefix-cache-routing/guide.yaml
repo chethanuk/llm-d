@@ -142,10 +142,28 @@ deploy:
   # indexes at that unit and moves the replay socket past the four event sockets
   # (router/npu.rbln.values.yaml). No nightly covers this accelerator; skip_in:
   # [ci] keeps the README-parsing nightlies from harvesting the export.
+  # Intel XPU, CPU and TPU v7 serve another model than Qwen/Qwen3-32B, so their
+  # values set the token-producer's modelName to the model their tokenizer pool
+  # serves; the pool answers 404 to a render for any other model.
   accelerator_values:
     - when: {ACCELERATOR_TYPE: [npu]}
       skip_in: [ci]
       run: export ACCELERATOR_VALUES="-f ${REPO_ROOT}/guides/${GUIDE_NAME}/router/npu.rbln.values.yaml"
+    - when: {ACCELERATOR_TYPE: [xpu], MODEL_SERVER: [vllm]}
+      skip_in: [ci]
+      run: export ACCELERATOR_VALUES="-f ${REPO_ROOT}/guides/${GUIDE_NAME}/router/xpu.values.yaml"
+    - when: {ACCELERATOR_TYPE: [xpu], MODEL_SERVER: [sglang]}
+      skip_in: [ci]
+      run: export ACCELERATOR_VALUES="-f ${REPO_ROOT}/guides/${GUIDE_NAME}/router/xpu.sglang.values.yaml"
+    - when: {ACCELERATOR_TYPE: [cpu], MODEL_SERVER: [vllm]}
+      skip_in: [ci]
+      run: export ACCELERATOR_VALUES="-f ${REPO_ROOT}/guides/${GUIDE_NAME}/router/cpu.values.yaml"
+    - when: {ACCELERATOR_TYPE: [cpu], MODEL_SERVER: [sglang]}
+      skip_in: [ci]
+      run: export ACCELERATOR_VALUES="-f ${REPO_ROOT}/guides/${GUIDE_NAME}/router/cpu.sglang.values.yaml"
+    - when: {ACCELERATOR_TYPE: ["tpu/v7"]}
+      skip_in: [ci]
+      run: export ACCELERATOR_VALUES="-f ${REPO_ROOT}/guides/${GUIDE_NAME}/router/tpu-v7.values.yaml"
 
   standalone:
     - run: |

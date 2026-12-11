@@ -43,7 +43,7 @@ This guide includes configurations for the following accelerator and model serve
 >
 > - **Block size.** vLLM `--block-size` and SGLang `--page-size` are `64`, matching the `precise-prefix-cache-producer`'s `tokenProcessorConfig.blockSizeTokens`; change them together. **TPU v6e** is the exception: `--block-size=64` runs out of SMEM on Torch TPU, so the `tpu/v6` overlay sets `--block-size=256` and [`router/tpu-v6e.values.yaml`](router/tpu-v6e.values.yaml) sets `blockSizeTokens: 256` to match.
 > - **Model.** The `token-producer` `modelName` in the [vLLM](router/precise-prefix-cache-routing.values.yaml) and [SGLang](router/precise-prefix-cache-routing.sglang.values.yaml) router values is `Qwen/Qwen3-32B`. On an accelerator that serves another model (e.g.
->   Intel XPU's `Qwen/Qwen3-0.6B` or CPU vLLM's `Qwen/Qwen3-1.7B`), set it to `MODEL` in the values file you're deploying before installing the router.
+>   Intel XPU's `Qwen/Qwen3-0.6B` or CPU vLLM's `Qwen/Qwen3-1.7B`), the [accelerator router values](#1-deploy-the-llm-d-router) set it to that model.
 >   The [tokenizer pool](#2-deploy-the-tokenizer-pool) of each accelerator already serves that accelerator's model and answers 404 to a render for any other, so a mismatch is rejected outright rather than silently scoring against the wrong tokenizer.
 
 For wide-EP LWS deployments (multi-port DP model servers), use the precise prefix-cache routing mode in the [GLM-5.2 guide](../models/glm-5-2/README.md#installation-instructions) instead of the manifests here.
@@ -217,15 +217,72 @@ export MONITORING_VALUES="-f ${REPO_ROOT}/guides/recipes/router/features/monitor
 </details>
 <!-- tabs:end -->
 
-**(Rebellions NPU only) Layer the NPU router values**, which list the four data-parallel rank ports, index prefixes at the runtime's 512-token sub-block, and move the replay socket past the four ranks' event sockets:
+**(Rebellions NPU, Intel XPU, CPU and TPU v7 only) Layer the accelerator router values.** The NPU values list the four data-parallel rank ports, index prefixes at the runtime's 512-token sub-block, and move the replay socket past the four ranks' event sockets. The Intel XPU, CPU and TPU v7 values set the `token-producer` `modelName` to the model the accelerator serves:
 
-<!-- guide:deploy.accelerator_values[0] start -->
+<!-- guide:deploy.accelerator_values start -->
+<!-- variants:start -->
+<details data-when="ACCELERATOR_TYPE=npu">
+<summary><b>Rebellions NPU</b></summary>
+
 <!-- llm-d-cicd:skip start -->
 ```bash
 export ACCELERATOR_VALUES="-f ${REPO_ROOT}/guides/${GUIDE_NAME}/router/npu.rbln.values.yaml"
 ```
 <!-- llm-d-cicd:skip end -->
-<!-- guide:deploy.accelerator_values[0] end -->
+
+</details>
+<details data-when="ACCELERATOR_TYPE=xpu;MODEL_SERVER=vllm">
+<summary><b>Intel XPU · vLLM</b></summary>
+
+<!-- llm-d-cicd:skip start -->
+```bash
+export ACCELERATOR_VALUES="-f ${REPO_ROOT}/guides/${GUIDE_NAME}/router/xpu.values.yaml"
+```
+<!-- llm-d-cicd:skip end -->
+
+</details>
+<details data-when="ACCELERATOR_TYPE=xpu;MODEL_SERVER=sglang">
+<summary><b>Intel XPU · SGLang</b></summary>
+
+<!-- llm-d-cicd:skip start -->
+```bash
+export ACCELERATOR_VALUES="-f ${REPO_ROOT}/guides/${GUIDE_NAME}/router/xpu.sglang.values.yaml"
+```
+<!-- llm-d-cicd:skip end -->
+
+</details>
+<details data-when="ACCELERATOR_TYPE=cpu;MODEL_SERVER=vllm">
+<summary><b>CPU · vLLM</b></summary>
+
+<!-- llm-d-cicd:skip start -->
+```bash
+export ACCELERATOR_VALUES="-f ${REPO_ROOT}/guides/${GUIDE_NAME}/router/cpu.values.yaml"
+```
+<!-- llm-d-cicd:skip end -->
+
+</details>
+<details data-when="ACCELERATOR_TYPE=cpu;MODEL_SERVER=sglang">
+<summary><b>CPU · SGLang</b></summary>
+
+<!-- llm-d-cicd:skip start -->
+```bash
+export ACCELERATOR_VALUES="-f ${REPO_ROOT}/guides/${GUIDE_NAME}/router/cpu.sglang.values.yaml"
+```
+<!-- llm-d-cicd:skip end -->
+
+</details>
+<details data-when="ACCELERATOR_TYPE=tpu/v7">
+<summary><b>Google TPU v7</b></summary>
+
+<!-- llm-d-cicd:skip start -->
+```bash
+export ACCELERATOR_VALUES="-f ${REPO_ROOT}/guides/${GUIDE_NAME}/router/tpu-v7.values.yaml"
+```
+<!-- llm-d-cicd:skip end -->
+
+</details>
+<!-- variants:end -->
+<!-- guide:deploy.accelerator_values end -->
 
 **Deploy the router** in [Standalone Mode](../../docs/architecture/router/proxy.md), with an Envoy sidecar in front of the router. The release name `${GUIDE_NAME}` is mandatory: the `InferencePool` selector matches a guide label that pairs with this release. To front the router with a Kubernetes Gateway instead, see Gateway Mode in the [Optimized Baseline](../optimized-baseline/README.md#1-deploy-the-llm-d-router).
 

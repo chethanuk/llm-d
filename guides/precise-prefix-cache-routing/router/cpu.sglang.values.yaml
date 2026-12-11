@@ -1,0 +1,61 @@
+# CPU override for precise-prefix-cache-routing.sglang.values.yaml.
+#
+# The cpu/sglang tokenizer pool serves meta-llama/Llama-3.2-3B-Instruct
+# and answers 404 to a render for any other model, so the token-producer's
+# modelName must match it. Helm replaces the plugin config string whole, so
+# it is repeated here in full. Apply after precise-prefix-cache-routing.sglang.values.yaml.
+router:
+  epp:
+    pluginsCustomConfig:
+      precise-prefix-cache-routing-plugins.yaml: |
+        apiVersion: llm-d.ai/v1
+        kind: EndpointPickerConfig
+        plugins:
+          - type: token-producer
+            parameters:
+              modelName: meta-llama/Llama-3.2-3B-Instruct
+              vllm:
+                # The tokenizer pool's Service, as in the vLLM values. SGLang
+                # serves no /v1/*/render endpoints of its own.
+                url: "http://precise-prefix-cache-routing-tokenizer:8000"
+          - type: endpoint-notification-source
+          - type: precise-prefix-cache-producer
+            parameters:
+              tokenProcessorConfig:
+                blockSizeTokens: 64
+                # Router-internal block keys; see the vLLM values. Keep the
+                # algorithm fixed for the index's whole lifetime: with a
+                # persisted or shared index (e.g. the Redis backend), change it
+                # only together with an index flush and engine cache reset.
+                hashAlgorithm: xxh64
+              speculativeIndexing: true
+              indexerConfig:
+                kvBlockIndexConfig:
+                  enableMetrics: true
+              kvEventsConfig:
+                engineType: "sglang"
+                topicFilter: "kv@"
+                concurrency: 8
+                discoverPods: true
+                podDiscoveryConfig:
+                  socketPort: 5556
+                  # No replaySocketPort: SGLang has no replay buffer, and a
+                  # failed replay dial clears the pod's index entries.
+          - type: inflight-load-producer
+            parameters:
+              prefixMatchInfoProducerName: precise-prefix-cache-producer
+          - type: prefix-cache-affinity-filter
+            parameters:
+              prefixMatchInfoProducerName: precise-prefix-cache-producer
+              peakPrefillThroughput: 15926
+          - type: token-load-scorer
+        dataLayer:
+          sources:
+            - pluginRef: endpoint-notification-source
+              extractors:
+                - pluginRef: precise-prefix-cache-producer
+        schedulingProfiles:
+          - name: default
+            plugins:
+              - pluginRef: prefix-cache-affinity-filter
+              - pluginRef: token-load-scorer
