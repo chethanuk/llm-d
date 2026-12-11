@@ -75,30 +75,32 @@ permissions:
   actions: read
 
 concurrency:
-  group: nightly-e2e-tiered-prefix-cache-intel-xpu-lmcache
-  cancel-in-progress: true
+  # Shared with the "native" lane: both stand up in the same namespace and helm release,
+  # so they must not overlap. Queue the second run instead of cancelling the first.
+  group: nightly-e2e-tiered-prefix-cache-intel-xpu
+  cancel-in-progress: false
 
 jobs:
   nightly:
     if: github.repository == 'llm-d/llm-d'
     uses: llm-d/llm-d-infra/.github/workflows/reusable-ci-nightly-benchmark.yaml@main
     with:
-      scenario_dir: ${{ inputs.scenario_dir || 'guides' }}
-      standup_method: ${{ inputs.standup_method || 'kustomize' }}
-      standup_scenario: ${{ inputs.standup_scenario || 'tiered-prefix-cache' }}
+      scenario_dir: 'guides'
+      standup_method: 'kustomize'
+      standup_scenario: 'tiered-prefix-cache'
       decode_pods: ${{ inputs.decode_pods || 'auto' }}
       prefill_pods: ${{ inputs.prefill_pods || 'auto' }}
-      accelerator_type: ${{ inputs.accelerator_type || 'xpu' }}
-      backend_type: ${{ inputs.backend_type || 'vllm' }}
-      infra_provider: ${{ inputs.infra_provider || 'base' }}
-      offloading_target: ${{ inputs.offloading_target || 'cpu' }}
-      connector: ${{ inputs.connector || 'lmcache-connector' }}
-      cluster_namespace: ${{ inputs.cluster_namespace || 'llm-d-nightly-tiered-prefix-cache-intel-xpu' }}
-      helm_release: ${{ inputs.helm_release || 'llmdbenchcicdr-xpu' }}
-      workspace_dir: ${{ inputs.workspace_dir || '/tmp/llmdbenchcicdk-xpu' }}
-      bucket_project: ${{ inputs.bucket_project || 'llm-d-scale' }}
-      bucket_provider: ${{ inputs.bucket_provider || 'gcs' }}
-      bucket_path: ${{ inputs.bucket_path || 'llm-d-benchmarks/regressions/tiered-prefix-cache' }}
+      accelerator_type: 'xpu'
+      backend_type: 'vllm'
+      infra_provider: 'base'
+      offloading_target: 'cpu'
+      connector: 'lmcache-connector'
+      cluster_namespace: 'llm-d-nightly-tiered-prefix-cache-intel-xpu'
+      helm_release: 'llmdbenchcicdr-xpu'
+      workspace_dir: '/tmp/llmdbenchcicdk-xpu'
+      bucket_project: 'llm-d-scale'
+      bucket_provider: 'gcs'
+      bucket_path: 'llm-d-benchmarks/regressions/tiered-prefix-cache'
       gateway_class: ${{ inputs.gateway_class || 'epponly' }}
       monitoring_enabled: ${{ inputs.monitoring_enabled || 'false' }}
       dry_run: ${{ inputs.dry_run || 'false' }}

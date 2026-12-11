@@ -75,30 +75,33 @@ permissions:
   actions: read
 
 concurrency:
-  group: nightly-e2e-tiered-prefix-cache-amd-rocm-lmcache
-  cancel-in-progress: true
+  # Shared by the four AMD ROCm lanes (cpu/fs x native/lmcache): all stand up in the same
+  # namespace and helm release, so they must not overlap. Queue the next run instead of
+  # cancelling the one in flight.
+  group: nightly-e2e-tiered-prefix-cache-amd-rocm
+  cancel-in-progress: false
 
 jobs:
   nightly:
     if: github.repository == 'llm-d/llm-d'
     uses: llm-d/llm-d-infra/.github/workflows/reusable-ci-nightly-benchmark.yaml@main
     with:
-      scenario_dir: ${{ inputs.scenario_dir || 'guides' }}
-      standup_method: ${{ inputs.standup_method || 'kustomize' }}
-      standup_scenario: ${{ inputs.standup_scenario || 'tiered-prefix-cache' }}
+      scenario_dir: 'guides'
+      standup_method: 'kustomize'
+      standup_scenario: 'tiered-prefix-cache'
       decode_pods: ${{ inputs.decode_pods || 'auto' }}
       prefill_pods: ${{ inputs.prefill_pods || 'auto' }}
-      accelerator_type: ${{ inputs.accelerator_type || 'amd' }}
-      backend_type: ${{ inputs.backend_type || 'vllm' }}
-      infra_provider: ${{ inputs.infra_provider || 'amd-ci' }}
-      offloading_target: ${{ inputs.offloading_target || 'cpu' }}
-      connector: ${{ inputs.connector || 'lmcache-connector' }}
-      cluster_namespace: ${{ inputs.cluster_namespace || 'llm-d-nightly-tiered-prefix-cache-amd-rocm' }}
-      helm_release: ${{ inputs.helm_release || 'llmdbenchcicdr-rocm' }}
-      workspace_dir: ${{ inputs.workspace_dir || '/tmp/llmdbenchcicdk-rocm' }}
-      bucket_project: ${{ inputs.bucket_project || 'llm-d-scale' }}
-      bucket_provider: ${{ inputs.bucket_provider || 'gcs' }}
-      bucket_path: ${{ inputs.bucket_path || 'llm-d-benchmarks/regressions/tiered-prefix-cache' }}
+      accelerator_type: 'amd'
+      backend_type: 'vllm'
+      infra_provider: 'amd-ci'
+      offloading_target: 'cpu'
+      connector: 'lmcache-connector'
+      cluster_namespace: 'llm-d-nightly-tiered-prefix-cache-amd-rocm'
+      helm_release: 'llmdbenchcicdr-rocm'
+      workspace_dir: '/tmp/llmdbenchcicdk-rocm'
+      bucket_project: 'llm-d-scale'
+      bucket_provider: 'gcs'
+      bucket_path: 'llm-d-benchmarks/regressions/tiered-prefix-cache'
       gateway_class: ${{ inputs.gateway_class || 'epponly' }}
       monitoring_enabled: ${{ inputs.monitoring_enabled || 'false' }}
       dry_run: ${{ inputs.dry_run || 'false' }}
