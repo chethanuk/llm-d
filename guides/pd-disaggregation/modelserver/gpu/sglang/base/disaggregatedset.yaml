@@ -70,8 +70,6 @@ spec:
                     # Staging buffer env variables are required for heterogeneous TP for non-MLA models.
                     - name: SGLANG_DISAGG_STAGING_BUFFER
                       value: "1"
-                    - name: SGLANG_DISAGG_STAGING_BUFFER_SIZE_MB
-                      value: "64"
                     - name: SGLANG_DISAGG_STAGING_POOL_SIZE_MB
                       value: "4096"
                   ports:
@@ -195,8 +193,6 @@ spec:
                     # Staging buffer env variables are required for heterogeneous TP for non-MLA models.
                     - name: SGLANG_DISAGG_STAGING_BUFFER
                       value: "1"
-                    - name: SGLANG_DISAGG_STAGING_BUFFER_SIZE_MB
-                      value: "64"
                     - name: SGLANG_DISAGG_STAGING_POOL_SIZE_MB
                       value: "4096"
                   ports:
