@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import asynccontextmanager
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 try:
@@ -92,6 +93,31 @@ class TestClearCache(unittest.TestCase):
             self.assertFalse(os.path.exists(model_dir2))
             self.assertFalse(os.path.exists(other_file))
             self.assertTrue(os.path.exists(tmpdir))
+
+    def test_clear_cache_refuses_symlink_to_shared_directory(self):
+        for source in ("cache_dir", "env"):
+            with self.subTest(source=source), tempfile.TemporaryDirectory() as tmpdir:
+                shared = Path(tmpdir) / "shared"
+                weights = shared / "models--org--repo" / "weights.bin"
+                weights.parent.mkdir(parents=True)
+                weights.write_bytes(b"weights")
+                notes = shared / "operator-notes.txt"
+                notes.write_text("keep")
+                link = Path(tmpdir) / "cache"
+                link.symlink_to(shared, target_is_directory=True)
+
+                if source == "cache_dir":
+                    provider = GKESnapshotProvider(cache_dir=str(link))
+                else:
+                    with patch.dict(os.environ, {"MODEL_CACHE_DIR": str(link)}):
+                        provider = GKESnapshotProvider()
+
+                with self.subTest(check="refusal"), self.assertRaises(SnapshotError):
+                    provider.clear_cache()
+                self.assertTrue(link.is_symlink())
+                self.assertCountEqual(shared.iterdir(), [notes, weights.parent])
+                self.assertEqual(notes.read_text(), "keep")
+                self.assertEqual(weights.read_bytes(), b"weights")
 
     def test_clear_cache_empty_directory(self):
         with tempfile.TemporaryDirectory() as tmpdir:
