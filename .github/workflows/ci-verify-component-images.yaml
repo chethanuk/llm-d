@@ -96,7 +96,13 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          mapfile -t IMAGES < <(python .github/scripts/list-component-images.py)
+          # A command substitution keeps the lister exit status, so bash -e fails the step on a lister error.
+          images=$(python .github/scripts/list-component-images.py)
+          if [ -z "$images" ]; then
+            echo "::error::No component images listed"
+            exit 1
+          fi
+          mapfile -t IMAGES <<< "$images"
           declare -A BASE_IMAGES=()
           if [ -d .base ]; then
             while IFS= read -r img; do
