@@ -233,6 +233,7 @@ def run_main(monkeypatch, argv, issues, fake=None, code=0):
         lambda token, repo, query, connection: issues if connection == "issues" else [],
     )
     monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setenv("GITHUB_REPOSITORY", REPO)
     monkeypatch.setattr(sys, "argv", ["assigned-issue-reminder.py", *argv])
     assert air.main(now=NOW) == code
     return fake
