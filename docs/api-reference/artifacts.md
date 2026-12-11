@@ -89,7 +89,7 @@ We recommend using the upstream images for most guides:
 
 | Engine | Image | Tag |
 | --- | --- | --- |
-| **vLLM** | `docker.io/vllm/vllm-openai` | `v0.30.0` |
+| **vLLM** | `docker.io/vllm/vllm-openai` | `v0.35.0` |
 | **vLLM Omni** | `docker.io/vllm/vllm-omni` | `v0.28.0` |
 | **vLLM TPU** | `docker.io/vllm/vllm-tpu` | `v0.29.0` |
 | **vLLM XPU** | `docker.io/vllm/vllm-openai-xpu` | `v0.30.0` |

@@ -44,7 +44,7 @@ NVIDIA GPUs are the default accelerator for all llm-d guides. Any NVIDIA GPU is 
 
 ### CUDA Runtime and Driver Requirements
 
-llm-d no longer builds its own CUDA images (`ghcr.io/llm-d/llm-d-cuda` is deprecated, see [#2338](https://github.com/llm-d/llm-d/issues/2338)). The NVIDIA GPU guides deploy the upstream model server images set in the [default image components](../../guides/recipes/modelserver/components/images/README.md), so the CUDA runtime, and with it the minimum driver, comes from the image you deploy. The current defaults, `vllm/vllm-openai` and `lmsysorg/sglang`, are built on **CUDA 13.0** for both amd64 and arm64. To check an image, read the `CUDA_VERSION` environment variable in its image config.
+llm-d no longer builds its own CUDA images (`ghcr.io/llm-d/llm-d-cuda` is deprecated, see [#2338](https://github.com/llm-d/llm-d/issues/2338)). The NVIDIA GPU guides deploy the upstream model server images set in the [default image components](../../guides/recipes/modelserver/components/images/README.md), so the CUDA runtime, and with it the minimum driver, comes from the image you deploy. The defaults, `vllm/vllm-openai` on **CUDA 13.2** and `lmsysorg/sglang` on **CUDA 13.0**, are built for amd64 and arm64. To check an image, read the `CUDA_VERSION` environment variable in its image config.
 
 | CUDA Version | Minimum Driver |
 | --- | --- |

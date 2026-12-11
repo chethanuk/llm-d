@@ -87,6 +87,10 @@ components:
 
 The component replaces the `REPLACE_MODEL_SERVER_IMAGE` placeholder (`REPLACE_ROUTING_SIDECAR_IMAGE` for the sidecar, `REPLACE_COORDINATOR_IMAGE` for the coordinator) with the default image.
 
+### Updating the vLLM release for P/D guides
+
+The prefill and decode pods of a guide exchange KV cache over NIXL, and the NIXL handshake rejects a peer built from a different vLLM release. Replace prefill and decode together when `gpu-vllm/release` changes; [Safe Rollouts](../../../../../docs/operations/disaggregation/safe-rollouts.md) covers rollout order. `scripts/tests/test_vllm_pd_same_image.py` checks that every P/D overlay renders one image across its roles.
+
 ### Updating AWS EFA images
 
 When bumping `gpu-vllm/release` or `gpu-sglang/release`, also check the corresponding AWS EFA pin:
