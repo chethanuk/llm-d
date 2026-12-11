@@ -94,7 +94,6 @@ RUN mkdir -p /install/usr/local/lib && \
 # ============================================================================
 # Final Stage: Compact runtime image
 # ============================================================================
-ARG CUDA_MAJOR CUDA_MINOR CUDA_PATCH
 FROM nvcr.io/nvidia/cuda:${CUDA_MAJOR}.${CUDA_MINOR}.${CUDA_PATCH}-runtime-ubi9
 
 WORKDIR /root

@@ -4,6 +4,7 @@
 # ///
 
 import re
+import shlex
 import sys
 from pathlib import Path
 from typing import Dict, Set, Tuple, List
@@ -104,12 +105,20 @@ class DockerfileParser:
                     }
 
             # track ARG declarations
-            elif line.upper().startswith('ARG'):
+            elif line.upper().split()[:1] == ['ARG']:
                 if self.current_stage:
-                    match = re.match(r'ARG\s+([A-Z_][A-Z0-9_]*)(?:=.*)?', line, re.IGNORECASE)
-                    if match:
-                        var_name = match.group(1)
-                        self.stages[self.current_stage]['ARG'].add(var_name)
+                    # ARG accepts several names: ARG A B=default C.
+                    # shlex keeps a quoted default with spaces in one token.
+                    # An unbalanced quote (e.g. a '#' inside it was stripped
+                    # as a comment) records only the first name.
+                    try:
+                        tokens = shlex.split(line)
+                    except ValueError:
+                        tokens = line.split()[:2]
+                    for token in tokens[1:]:
+                        var_name = token.split('=', 1)[0]
+                        if re.fullmatch(r'[A-Z_][A-Z0-9_]*', var_name, re.IGNORECASE):
+                            self.stages[self.current_stage]['ARG'].add(var_name)
 
             # track ENV declarations
             elif line.upper().startswith('ENV'):
