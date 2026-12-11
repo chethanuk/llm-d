@@ -39,6 +39,9 @@ jobs:
               - '.github/workflows/ci-guides-check.yaml'
               - '.github/scripts/e2e/async-multitenant/**'
               - 'guides/**'
+              # scripts/tests/test_xpu_image_pins.py reads these pins and build-image.yaml's tag scheme.
+              - 'docker/common-versions'
+              - '.github/workflows/build-image.yaml'
               - 'scripts/assigned-issue-reminder.py'
               - 'scripts/check-aws-image-versions.py'
               - 'scripts/github_api.py'
