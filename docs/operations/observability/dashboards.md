@@ -61,7 +61,7 @@ Or import individual dashboard JSON files manually from `guides/recipes/observab
 | `llm-d-tpu-overview.json` | GKE TPU exporter health and hardware metrics; see the [TPU recipe](../../../guides/recipes/observability/tpu/) |
 | `llm-d-failure-saturation-dashboard.json` | Failure and saturation indicators |
 | `llm-d-diagnostic-drilldown-dashboard.json` | Detailed diagnostic metrics for troubleshooting |
-| `llm-d-performance-kv-cache.json` | Performance metrics including KV cache utilization |
+| `llm-d-performance-kv-cache.json` | Performance metrics including KV cache utilization, plus offload tier signals for tiered prefix caching |
 | `llm-d-kv-cache-index.json` | KV-cache index throughput, hit rate, lookup and tokenization latency, and KV-events subscriber health for precise prefix-cache routing |
 | `llm-d-pd-coordinator-metrics.json` | Prefill/decode disaggregation metrics |
 | `llm-d-coordinator.json` | llm-d Coordinator component metrics (`llm_d_coordinator_*`): request rates, error ratio, step errors, upstream calls, execution paths, and request latency |
