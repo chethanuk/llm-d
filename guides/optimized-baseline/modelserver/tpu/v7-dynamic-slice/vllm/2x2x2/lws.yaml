@@ -105,7 +105,7 @@ spec:
                 value: "1"
               - name: VLLM_MLA_DISABLE
                 value: "1"
-              - name: VLLM_ENGINE_CLIENT_STARTUP_TIMEOUT
+              - name: VLLM_ENGINE_READY_TIMEOUT_S
                 value: "1800"
               - name: HF_TOKEN
                 valueFrom:
