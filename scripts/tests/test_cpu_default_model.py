@@ -69,7 +69,7 @@ def test_cpu_overlay_serves_ungated_model_consistently(guide: str, provider: str
     if guide == "precise-prefix-cache-routing":
         args = container["args"]
         config = json.loads(args[args.index("--kv-events-config") + 1])
-        assert config["topic"].endswith(f"@{model}")
+        assert config["topic"] == f"kv@{model}"
 
 
 def test_cpu_tokenizer_pool_renders_for_the_model_server_model() -> None:
