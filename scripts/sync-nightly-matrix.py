@@ -55,14 +55,15 @@ def generate_table(workflows: dict) -> str:
 
 
 def main() -> int:
-    if not (mc.REPO_ROOT / ".release-team").exists():
-        return 0
-
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--check", action="store_true", default=True, help="fail if matrix is out of sync (default)")
     group.add_argument("--fix", action="store_true", help="regenerate the matrix in release/README.md")
     args = parser.parse_args()
+
+    # The pre-commit --check stays silent without .release-team; --fix always runs.
+    if not args.fix and not (mc.REPO_ROOT / ".release-team").exists():
+        return 0
 
     content = mc.read_readme()
     current = mc.extract_matrix(content, MATRIX_START, MATRIX_END)
