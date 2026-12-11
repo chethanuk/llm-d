@@ -50,10 +50,12 @@ def start_prom_port_forward(namespace=MONITORING_NAMESPACE, local_port=9090):
 
 def clear_existing_results():
     print("[*] Clearing previous results lists...")
-    subprocess.run(
+    res = subprocess.run(
         ["kubectl", "-n", NAMESPACE, "exec", REDIS_DEPLOY, "--", "redis-cli", "DEL", "results-list"],
         capture_output=True, text=True
     )
+    if res.returncode != 0:
+        sys.exit(f"[!] Could not clear results-list: {res.stderr.strip()}")
 
 def enqueue_all(model_name=MODEL, max_tokens=80):
     now = int(time.time())
@@ -91,7 +93,7 @@ def enqueue_all(model_name=MODEL, max_tokens=80):
             cmd = ["kubectl", "-n", NAMESPACE, "exec", "-i", REDIS_DEPLOY, "--", "redis-cli", "ZADD", q_name] + chunk
             res = subprocess.run(cmd, capture_output=True, text=True)
             if res.returncode != 0:
-                print(f"[!] Error on {q_name}: {res.stderr.strip()}")
+                sys.exit(f"[!] Error on {q_name}: {res.stderr.strip()}")
         print(f"  [+] {q_name}: Enqueued {count} requests")
         total_enqueued += count
 
@@ -174,7 +176,8 @@ def main():
     try:
         clear_existing_results()
         total = enqueue_all(max_tokens=args.tokens)
-        monitor_drain(total, max_wait_sec=args.timeout, prom_url=args.prom_url)
+        if not monitor_drain(total, max_wait_sec=args.timeout, prom_url=args.prom_url):
+            sys.exit(1)
     finally:
         if pf_proc:
             pf_proc.terminate()
