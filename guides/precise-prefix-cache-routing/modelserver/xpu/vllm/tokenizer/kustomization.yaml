@@ -9,10 +9,10 @@ resources:
 
 images:
   # The CPU build of the vLLM release the model server's image is built on
-  # (VLLM_XPU_BASE_IMAGE in docker/common-versions). Change the two together.
+  # (ghcr.io/llm-d/llm-d-xpu, see ../base). Change the two together.
   - name: REPLACE_MODEL_SERVER_IMAGE
     newName: docker.io/vllm/vllm-openai-cpu
-    newTag: v0.30.0
+    newTag: v0.34.0
 
 patches:
   - target:
