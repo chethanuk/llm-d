@@ -94,11 +94,17 @@ kubectl wait --for=condition=complete --timeout=300s -n "$NAMESPACE" job/calibra
     exit 1
   }
 
-# 7. Extract the measured peak prefill throughput from the Job's stdout
-PEAK_PREFILL_THROUGHPUT=$(kubectl logs -n "$NAMESPACE" job/calibrate-peak-throughput | grep '^PEAK_PREFILL_THROUGHPUT=' | tail -1 | cut -d= -f2)
+# 7. Extract the measured peak prefill throughput from the Job's successful pod.
+# After a retried attempt, `kubectl logs job/...` reads the oldest pod, which is
+# the failed one. Fall back to it only if no Succeeded pod is found.
+JOB_UID=$(kubectl get job calibrate-peak-throughput -n "$NAMESPACE" -o jsonpath='{.metadata.uid}')
+SUCCEEDED_POD=$(kubectl get pods -n "$NAMESPACE" -l "batch.kubernetes.io/controller-uid=$JOB_UID" \
+  --field-selector=status.phase=Succeeded -o name | tail -1)
+JOB_LOGS=$(kubectl logs -n "$NAMESPACE" "${SUCCEEDED_POD:-job/calibrate-peak-throughput}")
+PEAK_PREFILL_THROUGHPUT=$(grep '^PEAK_PREFILL_THROUGHPUT=' <<<"$JOB_LOGS" | tail -1 | cut -d= -f2 || true)
 if [[ -z "$PEAK_PREFILL_THROUGHPUT" ]]; then
   echo "ERROR: Job completed but didn't emit a PEAK_PREFILL_THROUGHPUT= line"
-  kubectl logs -n "$NAMESPACE" job/calibrate-peak-throughput
+  echo "$JOB_LOGS"
   exit 1
 fi
 
