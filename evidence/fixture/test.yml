@@ -1,0 +1,266 @@
+{
+ "rule_files": [],
+ "evaluation_interval": "15s",
+ "tests": [
+  {
+   "name": "secondary-tier panels 137-140",
+   "interval": "15s",
+   "input_series": [
+    {
+     "series": "vllm:kv_offload_tiering_chunk_queries_total{cluster=\"c1\",namespace=\"ns\",pod=\"missonly\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+10x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_queries_total{cluster=\"c1\",namespace=\"ns\",pod=\"oneq\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "_x9 100"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_queries_total{cluster=\"c1\",namespace=\"ns\",pod=\"onehit\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+10x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_hits_total{cluster=\"c1\",namespace=\"ns\",pod=\"onehit\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "_x8 50"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_queries_total{cluster=\"c1\",namespace=\"ns\",pod=\"dp-first\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+1x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_hits_total{cluster=\"c1\",namespace=\"ns\",pod=\"dp-first\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "20x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_queries_total{cluster=\"c1\",namespace=\"ns\",pod=\"dp-first\",engine=\"1\",tier=\"1:fs\"}",
+     "values": "0+100x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_hits_total{cluster=\"c1\",namespace=\"ns\",pod=\"dp-first\",engine=\"1\",tier=\"1:fs\"}",
+     "values": "_x8 100"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_queries_total{cluster=\"c1\",namespace=\"ns\",pod=\"ratio\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+10x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_hits_total{cluster=\"c1\",namespace=\"ns\",pod=\"ratio\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+5x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_queries_total{cluster=\"c1\",namespace=\"ns\",pod=\"dp-ok\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+10x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_hits_total{cluster=\"c1\",namespace=\"ns\",pod=\"dp-ok\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+1x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_queries_total{cluster=\"c1\",namespace=\"ns\",pod=\"dp-ok\",engine=\"1\",tier=\"1:fs\"}",
+     "values": "0+10x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_hits_total{cluster=\"c1\",namespace=\"ns\",pod=\"dp-ok\",engine=\"1\",tier=\"1:fs\"}",
+     "values": "0+9x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_queries_total{cluster=\"c1\",namespace=\"ns\",pod=\"flatq\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "100x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_hits_total{cluster=\"c1\",namespace=\"ns\",pod=\"flatq\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "50x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_queries_total{cluster=\"c1\",namespace=\"ns\",pod=\"cap\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+10x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_hits_total{cluster=\"c1\",namespace=\"ns\",pod=\"cap\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+12x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_queries_total{cluster=\"c1\",namespace=\"ns\",pod=\"cpu\",engine=\"0\",tier=\"0:primary\"}",
+     "values": "0+10x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_hits_total{cluster=\"c1\",namespace=\"ns\",pod=\"cpu\",engine=\"0\",tier=\"0:primary\"}",
+     "values": "0+5x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_queries_total{cluster=\"c1\",namespace=\"ns\",pod=\"reset\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+10x6 0+10x2"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_hits_total{cluster=\"c1\",namespace=\"ns\",pod=\"reset\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+5x6 0+5x2"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_queries_total{cluster=\"east\",namespace=\"ns\",pod=\"vllm-0\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+10x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_hits_total{cluster=\"east\",namespace=\"ns\",pod=\"vllm-0\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+10x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_queries_total{cluster=\"west\",namespace=\"ns\",pod=\"vllm-0\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+10x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_chunk_hits_total{cluster=\"west\",namespace=\"ns\",pod=\"vllm-0\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0x9"
+    },
+    {
+     "series": "vllm:kv_offload_allocation_failure_total{cluster=\"c1\",namespace=\"ns\",pod=\"fail\",engine=\"0\"}",
+     "values": "0+75x9"
+    },
+    {
+     "series": "vllm:kv_offload_allocation_failure_total{cluster=\"east\",namespace=\"ns\",pod=\"vllm-0\",engine=\"0\"}",
+     "values": "0+15x9"
+    },
+    {
+     "series": "vllm:kv_offload_allocation_failure_total{cluster=\"west\",namespace=\"ns\",pod=\"vllm-0\",engine=\"0\"}",
+     "values": "0+30x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_read_bytes_total{cluster=\"c1\",namespace=\"ns\",pod=\"bw\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+1500x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_write_bytes_total{cluster=\"c1\",namespace=\"ns\",pod=\"bw\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+300x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_promotion_job_failures_total{cluster=\"c1\",namespace=\"ns\",pod=\"fail\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+15x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_cascade_job_failures_total{cluster=\"c1\",namespace=\"ns\",pod=\"fail\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+30x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_promotion_allocation_failures_total{cluster=\"c1\",namespace=\"ns\",pod=\"fail\",engine=\"0\"}",
+     "values": "0+45x9"
+    },
+    {
+     "series": "vllm:kv_offload_tiering_backpressure_stores_dropped_total{cluster=\"c1\",namespace=\"ns\",pod=\"fail\",engine=\"0\",tier=\"1:fs\"}",
+     "values": "0+60x9"
+    }
+   ],
+   "promql_expr_test": [
+    {
+     "expr": "round(clamp_max((sum by (cluster, namespace, pod, tier) (rate(vllm:kv_offload_tiering_chunk_hits_total{cluster=~\".*\", namespace=~\".*\", pod=~\".*\", tier!=\"0:primary\"}[1m])) or (sum by (cluster, namespace, pod, tier) (rate(vllm:kv_offload_tiering_chunk_queries_total{cluster=~\".*\", namespace=~\".*\", pod=~\".*\", tier!=\"0:primary\"}[1m])) * 0 unless sum by (cluster, namespace, pod, tier) (vllm:kv_offload_tiering_chunk_hits_total{cluster=~\".*\", namespace=~\".*\", pod=~\".*\", tier!=\"0:primary\"}))) / (sum by (cluster, namespace, pod, tier) (rate(vllm:kv_offload_tiering_chunk_queries_total{cluster=~\".*\", namespace=~\".*\", pod=~\".*\", tier!=\"0:primary\"}[1m])) > 0), 1) unless on (cluster, namespace, pod, tier) (count_over_time(vllm:kv_offload_tiering_chunk_hits_total{cluster=~\".*\", namespace=~\".*\", pod=~\".*\", tier!=\"0:primary\"}[1m]) == 1), 0.001)",
+     "eval_time": "135s",
+     "exp_samples": [
+      {
+       "labels": "{cluster=\"c1\", namespace=\"ns\", pod=\"missonly\", tier=\"1:fs\"}",
+       "value": 0
+      },
+      {
+       "labels": "{cluster=\"c1\", namespace=\"ns\", pod=\"ratio\", tier=\"1:fs\"}",
+       "value": 0.5
+      },
+      {
+       "labels": "{cluster=\"c1\", namespace=\"ns\", pod=\"dp-ok\", tier=\"1:fs\"}",
+       "value": 0.5
+      },
+      {
+       "labels": "{cluster=\"c1\", namespace=\"ns\", pod=\"cap\", tier=\"1:fs\"}",
+       "value": 1
+      },
+      {
+       "labels": "{cluster=\"c1\", namespace=\"ns\", pod=\"reset\", tier=\"1:fs\"}",
+       "value": 0.5
+      },
+      {
+       "labels": "{cluster=\"east\", namespace=\"ns\", pod=\"vllm-0\", tier=\"1:fs\"}",
+       "value": 1
+      },
+      {
+       "labels": "{cluster=\"west\", namespace=\"ns\", pod=\"vllm-0\", tier=\"1:fs\"}",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "expr": "round(sum by (cluster, namespace, pod) (rate(vllm:kv_offload_allocation_failure_total{cluster=~\".*\", namespace=~\".*\", pod=~\".*\"}[1m])), 0.001)",
+     "eval_time": "135s",
+     "exp_samples": [
+      {
+       "labels": "{cluster=\"c1\", namespace=\"ns\", pod=\"fail\"}",
+       "value": 5
+      },
+      {
+       "labels": "{cluster=\"east\", namespace=\"ns\", pod=\"vllm-0\"}",
+       "value": 1
+      },
+      {
+       "labels": "{cluster=\"west\", namespace=\"ns\", pod=\"vllm-0\"}",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "expr": "round(sum by (cluster, namespace, pod, tier) (rate(vllm:kv_offload_tiering_read_bytes_total{cluster=~\".*\", namespace=~\".*\", pod=~\".*\"}[1m])), 0.001)",
+     "eval_time": "135s",
+     "exp_samples": [
+      {
+       "labels": "{cluster=\"c1\", namespace=\"ns\", pod=\"bw\", tier=\"1:fs\"}",
+       "value": 100
+      }
+     ]
+    },
+    {
+     "expr": "round(sum by (cluster, namespace, pod, tier) (rate(vllm:kv_offload_tiering_write_bytes_total{cluster=~\".*\", namespace=~\".*\", pod=~\".*\"}[1m])), 0.001)",
+     "eval_time": "135s",
+     "exp_samples": [
+      {
+       "labels": "{cluster=\"c1\", namespace=\"ns\", pod=\"bw\", tier=\"1:fs\"}",
+       "value": 20
+      }
+     ]
+    },
+    {
+     "expr": "round(sum by (cluster, namespace, pod, tier) (rate(vllm:kv_offload_tiering_promotion_job_failures_total{cluster=~\".*\", namespace=~\".*\", pod=~\".*\"}[1m])), 0.001)",
+     "eval_time": "135s",
+     "exp_samples": [
+      {
+       "labels": "{cluster=\"c1\", namespace=\"ns\", pod=\"fail\", tier=\"1:fs\"}",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "expr": "round(sum by (cluster, namespace, pod, tier) (rate(vllm:kv_offload_tiering_cascade_job_failures_total{cluster=~\".*\", namespace=~\".*\", pod=~\".*\"}[1m])), 0.001)",
+     "eval_time": "135s",
+     "exp_samples": [
+      {
+       "labels": "{cluster=\"c1\", namespace=\"ns\", pod=\"fail\", tier=\"1:fs\"}",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "expr": "round(sum by (cluster, namespace, pod) (rate(vllm:kv_offload_tiering_promotion_allocation_failures_total{cluster=~\".*\", namespace=~\".*\", pod=~\".*\"}[1m])), 0.001)",
+     "eval_time": "135s",
+     "exp_samples": [
+      {
+       "labels": "{cluster=\"c1\", namespace=\"ns\", pod=\"fail\"}",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "expr": "round(sum by (cluster, namespace, pod, tier) (rate(vllm:kv_offload_tiering_backpressure_stores_dropped_total{cluster=~\".*\", namespace=~\".*\", pod=~\".*\"}[1m])), 0.001)",
+     "eval_time": "135s",
+     "exp_samples": [
+      {
+       "labels": "{cluster=\"c1\", namespace=\"ns\", pod=\"fail\", tier=\"1:fs\"}",
+       "value": 4
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

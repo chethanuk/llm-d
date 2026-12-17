@@ -1,0 +1,22 @@
+ok | success | 101/A | External KV tokens/s, per pod | vllm-0=last 4069.5272727272727 max 4798.836363636364 points 26
+ok | success | 102/A | External KV share of prompt tokens, per pod | vllm-0=last 0.7359532828282828 max 0.7810606060606061 points 26
+ok | success | 103/A | Offload tier load bandwidth, per pod | vllm-0=last 466725943.8545454 max 550368944.8727273 points 26
+ok | success | 104/A | Offload tier loads/s and mean load time, per pod | vllm-0=last 2.618181818181818 max 2.909090909090909 points 26
+ok | success | 104/B | Offload tier loads/s and mean load time, per pod | vllm-0=last 0.018974565152906814 max 0.023032440761350234 points 26
+ok | success | 105/A | Offload tier store vs load, per pod | vllm-0=last 0 max 126558208 points 26
+ok | success | 105/B | Offload tier store vs load, per pod | vllm-0=last 466725943.8545454 max 550368944.8727273 points 26
+ok | success | 106/A | External KV tokens/s heatmap (pod rows, time columns) | vllm-0=last 4069.5272727272727 max 4798.836363636364 points 26
+ok | success | 107/A | Loads in flight per pod: CPU tier pinned by loads | vllm-0=last 0 max 0.1282051282051282 points 26
+ok | success | 108/A | Parked requests (deferred) and pods with 0 running but waiting | =last 0 max 36 points 26
+ok | success | 108/B | Parked requests (deferred) and pods with 0 running but waiting | =last 0 max 0 points 26
+ok | success | 109/A | Fleet prompt token sources | external_kv_transfer=last 4069.5272727272727 max 4798.836363636364 points 26,local_cache_hit=last 1460.0727272727272 max 2169.725490196078 points 26,local_compute=last 0 max 768.5333333333333 points 26
+ok | success | 110/A | External KV per pod vs pool mean (imbalance) | vllm-0=last 1 max 1 points 26
+ok | success | 137/A | Offload tier store allocation failures, per pod | kv-offload-demo/vllm-0=last 0 max 0.4666666666666667 points 25
+ok | success | 138/A | Secondary tier read and write bandwidth, per pod | kv-offload-demo/vllm-0/1:fs=last 346382782.8363636 max 566870551.4248366 points 26
+ok | success | 138/B | Secondary tier read and write bandwidth, per pod | kv-offload-demo/vllm-0/1:fs=last 0 max 107437533.86666666 points 26
+ok | success | 139/A | Secondary tier chunk hit rate, per pod | kv-offload-demo/vllm-0/1:fs=last 1 max 1 points 26
+EMPTY | success | 140/A | Secondary tier failures and dropped stores, per pod | 
+EMPTY | success | 140/B | Secondary tier failures and dropped stores, per pod | 
+ok | success | 140/C | Secondary tier failures and dropped stores, per pod | kv-offload-demo/vllm-0=last 0 max 0.9041666666666667 points 25
+EMPTY | success | 140/D | Secondary tier failures and dropped stores, per pod | 
+queries: 18/21 non-empty

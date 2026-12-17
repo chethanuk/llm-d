@@ -1,0 +1,6 @@
+scrapes: 90 (vllm-0-1797064167.prom .. vllm-0-1797064614.prom)
+fs read_bytes_total at last scrape: 160260423680 B = 160.3 GB
+fs write_bytes_total at last scrape: 6901465088 B = 6.9 GB
+first fs_hits sample: t=1797064207 value=128
+first alloc_fail sample: t=1797064227 value=7
+max raw fs hits/queries over all scrapes: 0.9980 (<= 1 means hits never exceed queries)

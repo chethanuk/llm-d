@@ -1,0 +1,7 @@
+PASS: one KV Offload row: 1 rows
+PASS: required series in row: missing []
+PASS: row filter on every new series: unfiltered []
+PASS: unique panel ids: 124 ids
+PASS: no gridPos overlap in row: overlaps []
+PASS: no other row uses the new series: elsewhere []
+RESULT: PASS
