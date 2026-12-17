@@ -42,6 +42,36 @@ def parse_script_requirements(script_path: Path) -> Set[str]:
     return required
 
 
+def split_words(line: str) -> List[str]:
+    """split on whitespace like BuildKit's parseWords: quoted text and
+    backslash escapes stay in the word, quotes included, so `"B"=1`
+    is not a valid name and `A="x B"` is one word. An unterminated
+    quote runs to the end of the line."""
+    words: List[str] = []
+    word = ''
+    quote = None
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if ch.isspace() and quote is None:
+            if word:
+                words.append(word)
+                word = ''
+        else:
+            word += ch
+            if ch == '\\' and quote != "'" and i + 1 < len(line):
+                i += 1
+                word += line[i]
+            elif quote is None and ch in '"\'':
+                quote = ch
+            elif ch == quote:
+                quote = None
+        i += 1
+    if word:
+        words.append(word)
+    return words
+
+
 class DockerfileParser:
     def __init__(self, dockerfile_path: Path):
         self.path = dockerfile_path
@@ -57,10 +87,14 @@ class DockerfileParser:
         while i < len(lines):
             line = lines[i].strip()
 
-            # handle line continuations
+            # handle line continuations; BuildKit joins the lines as-is, so
+            # `ARG A=x\` + `B` is one word (A=xB), not two names
             while line.endswith('\\') and i + 1 < len(lines):
                 i += 1
-                line = line[:-1] + ' ' + lines[i].strip()
+                line = line[:-1] + lines[i].rstrip()
+            # ARG words are read from this: Docker treats `#` after the
+            # instruction as text, so `ARG A="a#b" B` declares B
+            full_line = line
 
             # remove inline comments (but not in strings)
             if '#' in line:
@@ -104,12 +138,13 @@ class DockerfileParser:
                     }
 
             # track ARG declarations
-            elif line.upper().startswith('ARG'):
+            elif line.upper().split()[:1] == ['ARG']:
                 if self.current_stage:
-                    match = re.match(r'ARG\s+([A-Z_][A-Z0-9_]*)(?:=.*)?', line, re.IGNORECASE)
-                    if match:
-                        var_name = match.group(1)
-                        self.stages[self.current_stage]['ARG'].add(var_name)
+                    # ARG accepts several names: ARG A B=default C.
+                    for token in split_words(full_line)[1:]:
+                        var_name = token.split('=', 1)[0]
+                        if re.fullmatch(r'[A-Z_][A-Z0-9_]*', var_name, re.IGNORECASE):
+                            self.stages[self.current_stage]['ARG'].add(var_name)
 
             # track ENV declarations
             elif line.upper().startswith('ENV'):
@@ -142,7 +177,8 @@ def find_script_runs(dockerfile_content: str) -> List[Tuple[str, str, int]]:
         line = lines[i].strip()
         while line.endswith('\\') and i + 1 < len(lines):
             i += 1
-            line = line[:-1] + ' ' + lines[i].strip()
+            # joined as-is, matching DockerfileParser.parse
+            line = line[:-1] + lines[i].rstrip()
         logical_lines.append((line, line_num))
         i += 1
 
