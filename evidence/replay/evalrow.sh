@@ -3,7 +3,7 @@
 # evaluate every expr (fix-v8: also prints the max over the range) in the overview's KV Offload row at the end of the run.
 set -euo pipefail
 S=$(realpath "$1"); DASH=$(realpath "$2"); W=$3; PORT=$4; NS=kv-offload-demo
-rm -rf "$W"; mkdir -p "$W/data"
+mkdir -- "$W"; mkdir -- "$W/data"  # <workdir> must not exist yet; nothing is deleted
 python3 -I - "$S" "$NS" > "$W/backfill.om" <<'PY'
 import os, re, sys
 d, ns = sys.argv[1], sys.argv[2]

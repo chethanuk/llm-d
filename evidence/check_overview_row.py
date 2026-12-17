@@ -42,7 +42,8 @@ def main(path):
     checks = [
         ("one KV Offload row", len(rows) == 1, f"{len(rows)} rows"),
         ("required series in row", not (m := [r for r in REQUIRED if not any(r in e for e in exprs)]), f"missing {m}"),
-        ("row filter on every new series", not (b := [r for r in REQUIRED for e in exprs if r in e and r + FILTER[:-1] not in e]), f"unfiltered {b}"),
+        # every occurrence of a new metric, not just one per expr, must carry the row filters
+        ("row filter on every new series", not (b := [r for r in REQUIRED for e in exprs if e.count(r) != e.count(r + FILTER[:-1])]), f"unfiltered {b}"),
         ("unique panel ids", len(ids) == len(set(ids)), f"{len(ids)} ids"),
         ("no gridPos overlap in row", not (o := [(a["id"], c["id"]) for a, c in itertools.combinations(row, 2) if overlaps(a["gridPos"], c["gridPos"])]), f"overlaps {o}"),
         ("no other row uses the new series", not (x := [p.get("title") for r in d["panels"] if r not in rows for p in all_panels([r]) for t in p.get("targets", []) if any(q in t.get("expr", "") for q in REQUIRED)]), f"elsewhere {x}"),

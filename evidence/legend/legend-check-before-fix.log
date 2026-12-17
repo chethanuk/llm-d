@@ -1,0 +1,10 @@
+grafana 12.3.0, prometheus 3.16.0, dashboard f40d338d0178
+FAIL 137/A legend={{pod}} names=["vllm-0","vllm-0","vllm-0"]
+FAIL 138/A legend=read {{pod}} {{tier}} names=["read vllm-0 1:fs","read vllm-0 1:fs","read vllm-0 1:fs"]
+FAIL 138/B legend=write {{pod}} {{tier}} names=["write vllm-0 1:fs","write vllm-0 1:fs","write vllm-0 1:fs"]
+FAIL 139/A legend={{pod}} {{tier}} names=["vllm-0 1:fs","vllm-0 1:fs","vllm-0 1:fs"]
+FAIL 140/A legend=promotion failed {{pod}} {{tier}} names=["promotion failed vllm-0 1:fs","promotion failed vllm-0 1:fs","promotion failed vllm-0 1:fs"]
+FAIL 140/B legend=cascade failed {{pod}} {{tier}} names=["cascade failed vllm-0 1:fs","cascade failed vllm-0 1:fs","cascade failed vllm-0 1:fs"]
+FAIL 140/C legend=promotion no CPU space {{pod}} names=["promotion no CPU space vllm-0","promotion no CPU space vllm-0","promotion no CPU space vllm-0"]
+FAIL 140/D legend=stores dropped {{pod}} {{tier}} names=["stores dropped vllm-0 1:fs","stores dropped vllm-0 1:fs","stores dropped vllm-0 1:fs"]
+RESULT: FAIL

@@ -1,0 +1,10 @@
+grafana 12.3.0, prometheus 3.16.0, dashboard 90a9a19b600a
+ok 137/A legend={{cluster}} {{namespace}} {{pod}} names=[" ns-a vllm-0","east ns-a vllm-0","west ns-a vllm-0"]
+ok 138/A legend=read {{cluster}} {{namespace}} {{pod}} {{tier}} names=["read  ns-a vllm-0 1:fs","read east ns-a vllm-0 1:fs","read west ns-a vllm-0 1:fs"]
+ok 138/B legend=write {{cluster}} {{namespace}} {{pod}} {{tier}} names=["write  ns-a vllm-0 1:fs","write east ns-a vllm-0 1:fs","write west ns-a vllm-0 1:fs"]
+ok 139/A legend={{cluster}} {{namespace}} {{pod}} {{tier}} names=[" ns-a vllm-0 1:fs","east ns-a vllm-0 1:fs","west ns-a vllm-0 1:fs"]
+ok 140/A legend=promotion failed {{cluster}} {{namespace}} {{pod}} {{tier}} names=["promotion failed  ns-a vllm-0 1:fs","promotion failed east ns-a vllm-0 1:fs","promotion failed west ns-a vllm-0 1:fs"]
+ok 140/B legend=cascade failed {{cluster}} {{namespace}} {{pod}} {{tier}} names=["cascade failed  ns-a vllm-0 1:fs","cascade failed east ns-a vllm-0 1:fs","cascade failed west ns-a vllm-0 1:fs"]
+ok 140/C legend=promotion no CPU space {{cluster}} {{namespace}} {{pod}} names=["promotion no CPU space  ns-a vllm-0","promotion no CPU space east ns-a vllm-0","promotion no CPU space west ns-a vllm-0"]
+ok 140/D legend=stores dropped {{cluster}} {{namespace}} {{pod}} {{tier}} names=["stores dropped  ns-a vllm-0 1:fs","stores dropped east ns-a vllm-0 1:fs","stores dropped west ns-a vllm-0 1:fs"]
+RESULT: PASS

@@ -1,29 +1,29 @@
-old t=1797064207 fs_hits_samples_in_1m=1 hitrate=<none> ok
-old t=1797064212 fs_hits_samples_in_1m=2 hitrate=0.948148148148148 ok
-old t=1797064217 fs_hits_samples_in_1m=3 hitrate=0.9699248120300752 ok
-old t=1797064222 fs_hits_samples_in_1m=4 hitrate=0.9757730315588141 ok
-old t=1797064227 fs_hits_samples_in_1m=5 hitrate=0.9827807290712587 ok
-old t=1797064232 fs_hits_samples_in_1m=6 hitrate=0.9834733134651858 ok
-old t=1797064237 fs_hits_samples_in_1m=7 hitrate=0.9834368530020704 ok
-old t=1797064242 fs_hits_samples_in_1m=7 hitrate=1 ok
-old t=1797064247 fs_hits_samples_in_1m=8 hitrate=1 ok
-old t=1797064252 fs_hits_samples_in_1m=9 hitrate=0.9998973535753293 ok
-old t=1797064257 fs_hits_samples_in_1m=10 hitrate=0.9903982241556545 ok
-old t=1797064262 fs_hits_samples_in_1m=11 hitrate=0.9837223175005594 ok
-old t=1797064267 fs_hits_samples_in_1m=11 hitrate=0.9838362790697674 ok
-new t=1797064207 fs_hits_samples_in_1m=1 hitrate=<none> ok
-new t=1797064212 fs_hits_samples_in_1m=2 hitrate=0.948148148148148 ok
-new t=1797064217 fs_hits_samples_in_1m=3 hitrate=0.9699248120300752 ok
-new t=1797064222 fs_hits_samples_in_1m=4 hitrate=0.9757730315588141 ok
-new t=1797064227 fs_hits_samples_in_1m=5 hitrate=0.9827807290712587 ok
-new t=1797064232 fs_hits_samples_in_1m=6 hitrate=0.9834733134651858 ok
-new t=1797064237 fs_hits_samples_in_1m=7 hitrate=0.9834368530020704 ok
-new t=1797064242 fs_hits_samples_in_1m=7 hitrate=1 ok
-new t=1797064247 fs_hits_samples_in_1m=8 hitrate=1 ok
-new t=1797064252 fs_hits_samples_in_1m=9 hitrate=0.9998973535753293 ok
-new t=1797064257 fs_hits_samples_in_1m=10 hitrate=0.9903982241556545 ok
-new t=1797064262 fs_hits_samples_in_1m=11 hitrate=0.9837223175005594 ok
-new t=1797064267 fs_hits_samples_in_1m=11 hitrate=0.9838362790697674 ok
-misses-only t=1797064202 new hitrate=[["1:fs","0"]] ok
-misses-only t=1797064205 new hitrate=[["1:fs","0"]] ok
-RESULT: PASS (new expr has no false 0, misses-only tier reads 0)
+old t=1797064197 fs_queries_samples_in_1m=1 fs_hits_samples_in_1m=0 hitrate=<none> -
+old t=1797064202 fs_queries_samples_in_1m=2 fs_hits_samples_in_1m=0 hitrate=0 -
+old t=1797064207 fs_queries_samples_in_1m=3 fs_hits_samples_in_1m=1 hitrate=<none> -
+old t=1797064212 fs_queries_samples_in_1m=4 fs_hits_samples_in_1m=2 hitrate=0.948148148148148 -
+old t=1797064217 fs_queries_samples_in_1m=5 fs_hits_samples_in_1m=3 hitrate=0.9699248120300752 -
+old t=1797064222 fs_queries_samples_in_1m=6 fs_hits_samples_in_1m=4 hitrate=0.9757730315588141 -
+old t=1797064227 fs_queries_samples_in_1m=7 fs_hits_samples_in_1m=5 hitrate=0.9827807290712587 -
+old t=1797064232 fs_queries_samples_in_1m=8 fs_hits_samples_in_1m=6 hitrate=0.9834733134651858 -
+old t=1797064237 fs_queries_samples_in_1m=9 fs_hits_samples_in_1m=7 hitrate=0.9834368530020704 -
+old t=1797064243 fs_queries_samples_in_1m=10 fs_hits_samples_in_1m=8 hitrate=0.9836132732486687 -
+old t=1797064248 fs_queries_samples_in_1m=11 fs_hits_samples_in_1m=9 hitrate=0.9836132732486687 -
+old t=1797064253 fs_queries_samples_in_1m=12 fs_hits_samples_in_1m=10 hitrate=0.9836132732486687 -
+old t=1797064258 fs_queries_samples_in_1m=12 fs_hits_samples_in_1m=11 hitrate=0.9836132732486687 -
+old t=1797064263 fs_queries_samples_in_1m=12 fs_hits_samples_in_1m=12 hitrate=0.9836934366082347 -
+new t=1797064197 fs_queries_samples_in_1m=1 fs_hits_samples_in_1m=0 hitrate=<none> ok
+new t=1797064202 fs_queries_samples_in_1m=2 fs_hits_samples_in_1m=0 hitrate=0 ok
+new t=1797064207 fs_queries_samples_in_1m=3 fs_hits_samples_in_1m=1 hitrate=<none> ok
+new t=1797064212 fs_queries_samples_in_1m=4 fs_hits_samples_in_1m=2 hitrate=0.948148148148148 ok
+new t=1797064217 fs_queries_samples_in_1m=5 fs_hits_samples_in_1m=3 hitrate=0.9699248120300752 ok
+new t=1797064222 fs_queries_samples_in_1m=6 fs_hits_samples_in_1m=4 hitrate=0.9757730315588141 ok
+new t=1797064227 fs_queries_samples_in_1m=7 fs_hits_samples_in_1m=5 hitrate=0.9827807290712587 ok
+new t=1797064232 fs_queries_samples_in_1m=8 fs_hits_samples_in_1m=6 hitrate=0.9834733134651858 ok
+new t=1797064237 fs_queries_samples_in_1m=9 fs_hits_samples_in_1m=7 hitrate=0.9834368530020704 ok
+new t=1797064243 fs_queries_samples_in_1m=10 fs_hits_samples_in_1m=8 hitrate=0.9836132732486687 ok
+new t=1797064248 fs_queries_samples_in_1m=11 fs_hits_samples_in_1m=9 hitrate=0.9836132732486687 ok
+new t=1797064253 fs_queries_samples_in_1m=12 fs_hits_samples_in_1m=10 hitrate=0.9836132732486687 ok
+new t=1797064258 fs_queries_samples_in_1m=12 fs_hits_samples_in_1m=11 hitrate=0.9836132732486687 ok
+new t=1797064263 fs_queries_samples_in_1m=12 fs_hits_samples_in_1m=12 hitrate=0.9836934366082347 ok
+RESULT: PASS

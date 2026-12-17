@@ -38,15 +38,24 @@ H, Q = "tiering_chunk_hits_total", "tiering_chunk_queries_total"
 s(Q, "missonly", "0+10x9")                                   # lookups, no hits series -> 0
 s(Q, "oneq", "_x9 100")                                       # one queries sample -> absent
 s(Q, "onehit", "0+10x9"); s(H, "onehit", "_x8 50")            # one hits sample -> absent
-s(Q, "dp-first", "0+1x9", engine="0"); s(H, "dp-first", "20x9", engine="0")      # engine 0: flat hits
-s(Q, "dp-first", "0+100x9", engine="1"); s(H, "dp-first", "_x8 100", engine="1")  # engine 1: first hits sample -> absent
+# mixed singleton: engine 0 has flat hits (a correct lookup history), engine 1's first hits sample is at 135s -> absent
+s(Q, "dp-first", "100+1x9", engine="0"); s(H, "dp-first", "20x9", engine="0")
+s(Q, "dp-first", "0+100x9", engine="1"); s(H, "dp-first", "_x9 100", engine="1")
 s(Q, "ratio", "0+10x9"); s(H, "ratio", "0+5x9")              # 0.5
+# weighted: summed rates (1+27)/(10+30) = 0.7; a mean of per-engine ratios would give 0.5
 s(Q, "dp-ok", "0+10x9", engine="0"); s(H, "dp-ok", "0+1x9", engine="0")
-s(Q, "dp-ok", "0+10x9", engine="1"); s(H, "dp-ok", "0+9x9", engine="1")          # (1+9)/(10+10) = 0.5
+s(Q, "dp-ok", "0+30x9", engine="1"); s(H, "dp-ok", "0+27x9", engine="1")
 s(Q, "flatq", "100x9"); s(H, "flatq", "50x9")                 # zero query rate -> absent
 s(Q, "cap", "0+10x9"); s(H, "cap", "0+12x9")                  # raw 1.2 -> 1
 s(Q, "cpu", "0+10x9", tier="0:primary"); s(H, "cpu", "0+5x9", tier="0:primary")  # CPU tier excluded
-s(Q, "reset", "0+10x6 0+10x2"); s(H, "reset", "0+5x6 0+5x2") # reset in window -> 0.5
+# reset at 105s: in-window Q 60,5,15,25 and H 30,1,3,5 -> 5/25 = 0.2; raw endpoint deltas would give 25/35
+s(Q, "reset", "0+10x6 5 15 25"); s(H, "reset", "0+5x6 1 3 5")
+# recover: hits first sampled at 105s and moving, so 3 samples at 135s -> a value again (extrapolated 25/40)
+s(Q, "recover", "0+10x9"); s(H, "recover", "_x7 100 110 120")
+# gate isolation: same pod and tier in two clusters, a singleton engine only in east -> east absent, west 0.5
+s(Q, "gate", "0+10x9", cluster="east", engine="0"); s(H, "gate", "0+5x9", cluster="east", engine="0")
+s(Q, "gate", "0+10x9", cluster="east", engine="1"); s(H, "gate", "_x9 100", cluster="east", engine="1")
+s(Q, "gate", "0+10x9", cluster="west"); s(H, "gate", "0+5x9", cluster="west")
 s(Q, "vllm-0", "0+10x9", cluster="east"); s(H, "vllm-0", "0+10x9", cluster="east")  # 1
 s(Q, "vllm-0", "0+10x9", cluster="west"); s(H, "vllm-0", "0x9", cluster="west")     # 0
 # panels 137, 138, 140: known unequal rates per second (15/s step = 1/s)
@@ -66,8 +75,8 @@ def L(pod, cluster="c1", tier="1:fs"):
 
 p137, p138, p139, p140 = panel(137), panel(138), panel(139), panel(140)
 tests = [
-    (p139["A"], [(L("missonly"), 0), (L("ratio"), 0.5), (L("dp-ok"), 0.5), (L("cap"), 1),
-                 (L("reset"), 0.5), (L("vllm-0", "east"), 1), (L("vllm-0", "west"), 0)]),
+    (p139["A"], [(L("missonly"), 0), (L("ratio"), 0.5), (L("dp-ok"), 0.7), (L("cap"), 1),
+                 (L("reset"), 0.2), (L("recover"), 0.625), (L("gate", "west"), 0.5), (L("vllm-0", "east"), 1), (L("vllm-0", "west"), 0)]),
     (p137["A"], [(L("fail", tier=None), 5), (L("vllm-0", "east", None), 1), (L("vllm-0", "west", None), 2)]),
     (p138["A"], [(L("bw"), 100)]),
     (p138["B"], [(L("bw"), 20)]),

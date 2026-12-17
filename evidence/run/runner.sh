@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Kaggle T4 port of gpu-tiering/20261212T072248Z/runner/remote.sh. Same TieringOffloadingSpec (CPU 2 GiB + fs),
-# fs root under /kaggle/working; T4 needs --dtype half; --enforce-eager and a 1500 s readiness wait avoid the Vast failure.
+# fs root under the run directory; T4 needs --dtype half; --enforce-eager and a 1500 s readiness wait avoid the Vast failure.
 set -u
-W=/kaggle/working/kvt; mkdir -p "$W"; cd "$W" || exit 1
-M=Qwen/Qwen3-0.6B REV=c1899de289a04d12100db370d81485cdf75e47ca PORT=8060 FS=/kaggle/working/kvfs
-rm -rf scrapes ./*.log bench-*.json result.json last.prom last.tmp timing.txt "$FS"; mkdir -p scrapes "$FS"
+# Each run gets a new directory and deletes nothing. The recorded run used W=/kaggle/working/kvt and FS=/kaggle/working/kvfs.
+W=$(mktemp -d /kaggle/working/kvt.XXXX) || exit 1; cd "$W" || exit 1; echo "run dir: $W"
+M=Qwen/Qwen3-0.6B REV=c1899de289a04d12100db370d81485cdf75e47ca PORT=8060 FS=$W/kvfs
+mkdir scrapes "$FS"
 ts() { echo "$1 $(date -u +%FT%TZ) $(date +%s)" >> timing.txt; }
 ts start
 pids=()
@@ -15,7 +16,7 @@ python3 -c 'import vllm, torch, sys; print("vllm", vllm.__version__, "torch", to
 nvidia-smi > nvidia-smi.txt 2>&1
 pip freeze > pip-freeze.txt 2>&1
 { df -h "$FS"; free -g; nproc; } > host.txt 2>&1
-KV='{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":2147483648,"secondary_tiers":[{"type":"fs","root_dir":"/kaggle/working/kvfs","n_read_threads":16,"n_write_threads":16}]}}'
+KV=$(printf '{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":2147483648,"secondary_tiers":[{"type":"fs","root_dir":"%s","n_read_threads":16,"n_write_threads":16}]}}' "$FS")
 echo "$KV" > kv-transfer-config.json
 ARGS=(--revision "$REV" --port "$PORT" --dtype half --enforce-eager --max-model-len 4096 --block-size 16 --num-gpu-blocks-override 512 --gpu-memory-utilization 0.5 --max-num-seqs 16)
 printf 'CUDA_VISIBLE_DEVICES=0 vllm serve %s %s --kv-transfer-config %q\n' "$M" "${ARGS[*]}" "$KV" > serve-cmd.txt
