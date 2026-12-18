@@ -481,10 +481,8 @@ The `metax` overlay runs vLLM on MetaX C500X over `NixlConnector` and the llm-d 
 
 - UCX on this path is `maca_ipc,maca_copy,tcp`. Do not copy NVIDIA `cuda_ipc` / `cuda_copy` values.
 - `kv_load_failure_policy=fail` makes a failed KV pull error out instead of decode silently recomputing the prompt (which looks like HTTP 200 without a real P/D transfer).
-
-**Known issues:**
-
-- Qwen3 chat completions may emit a `<think>` channel unless the client sets `chat_template_kwargs.enable_thinking=false`.
+- Both roles use the [Qwen3 tool and reasoning parsers](../agentic-api/README.md#add-agentic-api-to-another-guide).
+- Qwen3 thinks by default. Non-streaming `/v1/chat/completions` responses return the thinking text in `choices[0].message.reasoning`, separate from `content`. Set `chat_template_kwargs.enable_thinking=false` to turn thinking off.
 
 </details>
 <details data-when="ACCELERATOR_TYPE=hygon">
@@ -624,6 +622,7 @@ The routing sidecar sets `bootstrap_host` to the InferencePool **Pod IP**. Moonc
 - Decode: `MooncakeConnector`, `kv_role=kv_consumer`, `mooncake_protocol=tcp`.
 - Decode sidecar: `--kv-connector=mooncake`, `--mooncake-bootstrap-port=8998`.
 - Prefill and Decode use `kv_load_failure_policy=fail` so a failed KV pull is visible as an inference error instead of silently recomputing the prompt.
+- Both roles use the [Qwen3 tool and reasoning parsers](../agentic-api/README.md#add-agentic-api-to-another-guide) in the base and `rdma-sriov` overlays.
 - This topology is pure P2P: `MooncakeConnector` moves KV blocks directly from Prefill to Decode. It deploys no Mooncake Master, Store, or Client and needs no `mooncake_config.json`; the transport comes from the connector's `kv_connector_extra_config`.
 - `guides/pd-disaggregation/router/pd-disaggregation.values.yaml` is enough for a functional smoke test, but its `peakPrefillThroughput: 33821` is an NVIDIA H200 reference value. Do not use it for MTT S5000 performance claims; measure the MThreads Qwen3-32B TP=4 prefill path with the calibration recipe and override the value.
 
