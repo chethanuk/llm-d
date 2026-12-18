@@ -81,6 +81,24 @@ prerequisites:
         kubectl apply -f https://github.com/kubernetes-sigs/gateway-api-inference-extension/${GAIE_URL}/v1-manifests.yaml
   namespace:
     - run: kubectl create namespace ${NAMESPACE} --dry-run=client -o yaml | kubectl apply -f -
+  # 1Ti fits DeepSeek-V3 (~690 GB of weights); the 200Gi recipe PVC does not.
+  # skip_in ci: the AMD nightly namespace is pre-provisioned with model-pvc.
+  model-cache:
+    - when: {ACCELERATOR_TYPE: [amd]}
+      skip_in: [ci]
+      run: |
+        pvc=$(kubectl get pvc model-pvc -n ${NAMESPACE} --ignore-not-found -o name)
+        [ -n "${pvc}" ] || kubectl create -n ${NAMESPACE} -f - <<EOF
+        apiVersion: v1
+        kind: PersistentVolumeClaim
+        metadata:
+          name: model-pvc
+        spec:
+          accessModes: ["ReadWriteMany"]
+          resources:
+            requests:
+              storage: 1Ti
+        EOF
   secrets:
     - skip_in: [ci]
       run: |
