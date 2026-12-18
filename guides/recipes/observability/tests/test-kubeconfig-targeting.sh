@@ -26,12 +26,13 @@ assert_contains() {
 
 assert_all_selected() {
   local file="$1"
+  local expected="${2:-$SELECTED_KUBECONFIG}"
   local line
   local count=0
   while IFS= read -r line; do
     [[ "$line" == command=* ]] || continue
     count=$((count + 1))
-    [[ "$line" == *"kubeconfig=[${SELECTED_KUBECONFIG}]"* ]] || {
+    [[ "$line" == *"kubeconfig=[${expected}]"* ]] || {
       printf 'FAIL: wrong selected kubeconfig: %s\n' "$line" >&2
       exit 1
     }
@@ -179,5 +180,86 @@ assert_all_selected "$relative_log"
 assert_contains "$relative_log" "args=[create][secret][generic][prometheus-web-tls]"
 assert_contains "$relative_log" "args=[create][configmap][prometheus-web-tls-ca]"
 printf '%s\n' 'PASS relative kubeconfig remains usable after changing directory.'
+
+# OpenCost with --install-prometheus: the selected target must reach every
+# client call, including the Prometheus installer it launches. curl reports a
+# finished scrape so no port-forward or wait loop runs.
+OPENCOST_INSTALLER="${REPOSITORY}/guides/recipes/observability/inferencecost/install-opencost.sh"
+OPENCOST_STUB_DIR="${WORK_DIR}/opencost-bin"
+mkdir -p "$OPENCOST_STUB_DIR"
+printf '%s\n' '#!/usr/bin/env bash' \
+  "printf '%s\n' '{\"data\":{\"result\":[{\"value\":[0,\"1\"]}]}}'" > "${OPENCOST_STUB_DIR}/curl"
+printf '%s\n' '#!/usr/bin/env bash' 'exit 1' > "${OPENCOST_STUB_DIR}/lsof"
+chmod +x "${OPENCOST_STUB_DIR}/curl" "${OPENCOST_STUB_DIR}/lsof"
+# A noexec TMPDIR would let the real lsof and curl run instead of the stubs.
+for stub in curl lsof; do
+  [[ "$(PATH="${OPENCOST_STUB_DIR}:${STUB_DIR}:/usr/bin:/bin" type -P "$stub")" == "${OPENCOST_STUB_DIR}/${stub}" ]] || {
+    printf 'FAIL: %s stub is not executable from %s\n' "$stub" "$OPENCOST_STUB_DIR" >&2
+    exit 1
+  }
+done
+
+run_opencost() {
+  local log_file="$1"
+  local mutation_file="$2"
+  local ambient="$3"
+  shift 3
+  local -a kubeconfig_env=()
+  [[ -z "$ambient" ]] || kubeconfig_env=(KUBECONFIG="$ambient")
+  : > "$log_file"
+  : > "$mutation_file"
+  # env -i drops exported functions and BASH_ENV that could shadow the stubs.
+  env -i "${kubeconfig_env[@]}" \
+    HOME="$WORK_DIR" \
+    TMPDIR="${TMPDIR:-/tmp}" \
+    PATH="${OPENCOST_STUB_DIR}:${STUB_DIR}:/usr/bin:/bin" \
+    STUB_MODE=success \
+    STUB_LOG="$log_file" \
+    STUB_MUTATIONS="$mutation_file" \
+    timeout 60 bash "$OPENCOST_INSTALLER" --install-prometheus -y "$@" </dev/null >"${log_file}.out" 2>&1
+}
+
+# "selected-only" starts without KUBECONFIG, so the script must export it itself.
+for opencost_case in selected selected-only ambient; do
+  opencost_log="${WORK_DIR}/opencost-${opencost_case}.log"
+  opencost_mutations="${WORK_DIR}/opencost-${opencost_case}.mutations"
+  case "$opencost_case" in
+    selected)      expected_kubeconfig="$SELECTED_KUBECONFIG"; ambient="$AMBIENT_KUBECONFIG"; set -- -g "$SELECTED_KUBECONFIG" ;;
+    selected-only) expected_kubeconfig="$SELECTED_KUBECONFIG"; ambient=""; set -- -g "$SELECTED_KUBECONFIG" ;;
+    ambient)       expected_kubeconfig="$AMBIENT_KUBECONFIG"; ambient="$AMBIENT_KUBECONFIG"; set -- ;;
+  esac
+  set +e
+  run_opencost "$opencost_log" "$opencost_mutations" "$ambient" "$@"
+  status=$?
+  set -e
+  [[ "$status" -eq 0 ]] || {
+    printf 'FAIL: OpenCost %s install exited %s\n' "$opencost_case" "$status" >&2
+    cat "${opencost_log}.out" >&2
+    exit 1
+  }
+  assert_all_selected "$opencost_log" "$expected_kubeconfig"
+  # An explicit flag would override the environment the stub records.
+  ! grep -F -- '[--kubeconfig' "$opencost_log" >/dev/null || {
+    printf 'FAIL: OpenCost %s passed --kubeconfig\n' "$opencost_case" >&2
+    exit 1
+  }
+  assert_contains "$opencost_log" "command=kubectl kubeconfig=[${expected_kubeconfig}] args=[cluster-info]"
+  assert_contains "$opencost_mutations" "command=helm kubeconfig=[${expected_kubeconfig}] args=[install][llmd][prometheus-community/kube-prometheus-stack]"
+  assert_contains "$opencost_mutations" "command=helm kubeconfig=[${expected_kubeconfig}] args=[install][opencost-llm-d-monitoring][opencost-charts/opencost]"
+  printf 'PASS OpenCost with --install-prometheus targets the %s kubeconfig.\n' "$opencost_case"
+done
+
+# A ':' in the selected path would be read as a kubeconfig list.
+colon_kubeconfig="${WORK_DIR}/selected:kubeconfig"
+touch "$colon_kubeconfig"
+colon_log="${WORK_DIR}/opencost-colon.log"
+set +e
+run_opencost "$colon_log" "${WORK_DIR}/opencost-colon.mutations" "$AMBIENT_KUBECONFIG" -g "$colon_kubeconfig"
+status=$?
+set -e
+[[ "$status" -eq 1 ]] || { printf 'FAIL: OpenCost colon path exited %s, expected 1\n' "$status" >&2; exit 1; }
+assert_contains "${colon_log}.out" "Context file path must not contain ':'"
+[[ ! -s "$colon_log" ]] || { printf 'FAIL: client called with a colon in the selected path\n' >&2; exit 1; }
+printf '%s\n' 'PASS OpenCost rejects a selected path containing a colon.'
 
 printf '%s\n' 'All kubeconfig-targeting tests passed.'
