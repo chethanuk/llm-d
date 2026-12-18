@@ -54,6 +54,8 @@ The AMD decode routing sidecar reaches its MoRI-IO peers by their `LeaderWorkerS
 
 - For Intel XPU, install the [Intel Resource Drivers for Kubernetes](https://github.com/intel/intel-resource-drivers-for-kubernetes) and an RDMA DRA driver, and verify that the `gpu.intel.com` and `dranet-rdma` DRA DeviceClasses are available.
 
+- For AMD, have a StorageClass that supports `ReadWriteMany` for the shared model cache.
+
 - Create a [HuggingFace token](../../helpers/hf-token.md) and export it as `HF_TOKEN` in your shell.
 
 - (Optional) Set up the [monitoring stack](../../docs/operations/observability/setup.md) if you plan to enable Prometheus monitoring.
@@ -107,6 +109,36 @@ kubectl apply -f https://github.com/kubernetes-sigs/gateway-api-inference-extens
 kubectl create namespace ${NAMESPACE} --dry-run=client -o yaml | kubectl apply -f -
 ```
 <!-- guide:prerequisites.namespace end -->
+
+**On AMD, create the model cache PVC.** The prefill and decode pods run on different nodes and share the Hugging Face cache through the claim `model-pvc`, so they stay Pending until it exists. If the default StorageClass does not support `ReadWriteMany`, set `storageClassName` in the manifest before the first run. The step keeps an existing `model-pvc`: check that it is `ReadWriteMany` with room for about 690 GB of DeepSeek-V3 weights.
+
+A claim that reports `waiting for first consumer` is normal before deploy. To replace a claim, delete the model server overlay first if it is deployed, then delete the claim (this also deletes its cached weights), run this step, and deploy again.
+
+<!-- guide:prerequisites.model-cache start -->
+<!-- variants:start -->
+<details data-when="ACCELERATOR_TYPE=amd">
+<summary><b>AMD GPU</b></summary>
+
+<!-- llm-d-cicd:skip start -->
+```bash
+pvc=$(kubectl get pvc model-pvc -n ${NAMESPACE} --ignore-not-found -o name)
+[ -n "${pvc}" ] || kubectl create -n ${NAMESPACE} -f - <<EOF
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-pvc
+spec:
+  accessModes: ["ReadWriteMany"]
+  resources:
+    requests:
+      storage: 1Ti
+EOF
+```
+<!-- llm-d-cicd:skip end -->
+
+</details>
+<!-- variants:end -->
+<!-- guide:prerequisites.model-cache end -->
 
 **Create the `llm-d-hf-token` secret** in your target namespace with the key [`HF_TOKEN`](../../helpers/hf-token.md) matching a valid HuggingFace token to pull models:
 
@@ -343,6 +375,8 @@ To remove the deployed components:
 kubectl delete -n ${NAMESPACE} -k ${REPO_ROOT}/guides/${GUIDE_NAME}/modelserver/${ACCELERATOR_TYPE}/${MODEL_SERVER}/${INFRA_PROVIDER}
 ```
 <!-- guide:cleanup.modelserver end -->
+
+Deleting the namespace also deletes `model-pvc` and, under the default `Delete` reclaim policy, the downloaded weights. To keep the cache, do not run `kubectl delete namespace`.
 
 <!-- guide:cleanup.rest start -->
 ```bash
