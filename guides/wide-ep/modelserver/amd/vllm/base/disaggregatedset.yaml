@@ -82,9 +82,14 @@ spec:
                       # RUN vLLM DeepSeek-V3 prefill (MoRI-EP high throughput)
                       START_RANK=$(( ${LWS_WORKER_INDEX} * DP_SIZE_LOCAL ))
 
+                      # Same tool template as the GPU overlay: vLLM's V3 one adds stray whitespace to every
+                      # chat prompt. The ROCm image keeps it under /app/vllm/examples.
                       # Benchmark CI reads the model name off the one bare continuation line: keep it off the exec line.
                       exec vllm serve \
                         deepseek-ai/DeepSeek-V3 \
+                        --enable-auto-tool-choice \
+                        --tool-call-parser deepseek_v3 \
+                        --chat-template /app/vllm/examples/tool_chat_template_deepseekr1.jinja \
                         --port 8000 \
                         --disable-access-log-for-endpoints=/health,/metrics,/v1/models \
                         --api-server-count 8 \
@@ -445,9 +450,14 @@ spec:
                       # RUN vLLM DeepSeek-V3 decode (MoRI-EP low latency)
                       START_RANK=$(( ${LWS_WORKER_INDEX} * DP_SIZE_LOCAL ))
 
+                      # Same tool template as the GPU overlay: vLLM's V3 one adds stray whitespace to every
+                      # chat prompt. The ROCm image keeps it under /app/vllm/examples.
                       # Benchmark CI reads the model name off the one bare continuation line: keep it off the exec line.
                       exec vllm serve \
                         deepseek-ai/DeepSeek-V3 \
+                        --enable-auto-tool-choice \
+                        --tool-call-parser deepseek_v3 \
+                        --chat-template /app/vllm/examples/tool_chat_template_deepseekr1.jinja \
                         --port 8200 \
                         --disable-access-log-for-endpoints=/health,/metrics,/v1/models \
                         --api-server-count 8 \
