@@ -345,6 +345,8 @@ Its prefill liveness and readiness probes allow longer response times because `/
 
 To transfer KV over RDMA instead of TCP, set `INFRA_PROVIDER=rdma`. This overlay requests an RDMA NIC alongside each XPU using DRA and constrains the pair to the same PCIe root, then sets `UCX_TLS=ib,rc,ze_copy` while retaining `UCX_MEMTYPE_CACHE=n`. It requires the `dranet-rdma` DeviceClass and RDMA-capable NICs on both the prefill and decode nodes; the base overlay does not require DRANet.
 
+The Intel XPU vLLM overlays enable tool calling and reasoning parsing for `Qwen/Qwen3-0.6B` with `--enable-auto-tool-choice --tool-call-parser=hermes --reasoning-parser=qwen3`.
+
 </details>
 <details data-when="ACCELERATOR_TYPE=tpu/v5p,tpu/v6,tpu/v7">
 <summary><b>Google TPU</b></summary>
