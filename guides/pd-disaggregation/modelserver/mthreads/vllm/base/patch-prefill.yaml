@@ -30,6 +30,9 @@ spec:
                     - --max-num-batched-tokens=2048
                     - --gpu-memory-utilization=0.5
                     - --disable-access-log-for-endpoints=/health,/metrics,/v1/models
+                    - --enable-auto-tool-choice
+                    - --tool-call-parser=hermes
+                    - --reasoning-parser=qwen3
                     - --kv-transfer-config
                     - '{"kv_connector":"MooncakeConnector","kv_role":"kv_producer","kv_load_failure_policy":"fail","kv_connector_extra_config":{"mooncake_protocol":"tcp"}}'
                   env:
