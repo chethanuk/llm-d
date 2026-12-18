@@ -135,19 +135,34 @@ deploy_squid() {
     success "multimedia-downloader is ready."
 }
 
-# squid_log_line <url>: prints the latest access log entry for url, polling briefly
-# because the entry is written when the request completes. Only pods that are not
-# terminating are read, so a previous rollout's log cannot satisfy the check.
+# squid_log_entries <url>: prints the access log entries whose URL field is url.
+# Reads the one running squid pod, so a previous rollout's log cannot satisfy the
+# check. Fails if there is not exactly one such pod or its log cannot be read.
+squid_log_entries() {
+    local pods
+    pods=$(kubectl get pod -l app=multimedia-downloader --field-selector=status.phase=Running -o go-template='{{range .items}}{{if not .metadata.deletionTimestamp}}{{.metadata.name}} {{end}}{{end}}') || return 1
+    read -ra pods <<<"${pods}"
+    ((${#pods[@]} == 1)) || return 1
+    kubectl logs "${pods[0]}" -c squid | awk -v url="$1" '$7 == url'
+}
+
+# squid_log_line <url> <seen>: prints the latest entry for url once more than seen
+# entries exist. Polls because the entry is written when the request completes,
+# and an earlier request's entry for the url is already there. Returns 1 if no new
+# entry shows up, 2 if the log could not be read at all.
 squid_log_line() {
-    local url="$1" line="" pods
-    pods=$(kubectl get pod -l app=multimedia-downloader -o go-template='{{range .items}}{{if not .metadata.deletionTimestamp}}{{.metadata.name}} {{end}}{{end}}')
-    for _ in $(seq 10); do
-        # shellcheck disable=SC2086 # pods is a space-separated list
-        line=$(for p in ${pods}; do kubectl logs "${p}" -c squid --tail=20; done | grep -F "${url}" | tail -1 || true)
-        [[ -n "${line}" ]] && break
-        sleep 0.5
+    local url="$1" seen="$2" entries i read_ok=false
+    for ((i = 0; i < 10; i++)); do
+        ((i == 0)) || sleep 0.5
+        entries=$(squid_log_entries "${url}") || continue
+        read_ok=true
+        if (($(grep -c . <<<"${entries}" || true) > seen)); then
+            tail -n 1 <<<"${entries}"
+            return 0
+        fi
     done
-    echo "${line}"
+    [[ "${read_ok}" == true ]] && return 1
+    return 2
 }
 
 # assert_squid_status <expected_pattern> <url> [curl_args...]
@@ -155,16 +170,28 @@ squid_log_line() {
 assert_squid_status() {
     local expected="$1" url="$2"; shift 2
 
+    local entries seen log_line rc=0
+    if ! entries=$(squid_log_entries "${url}"); then
+        error "Could not read the squid log before requesting ${url}"
+        return 1
+    fi
+    seen=$(grep -c . <<<"${entries}" || true)
     echo "  Requesting ${url} (expect ${expected})..."
     if ! kubectl exec "${TEST_TARGET}" -- curl -sf -o /dev/null "$@" "${url}"; then
         error "curl request failed: ${url}"
         return 1
     fi
 
-    local log_line
-    log_line=$(squid_log_line "${url}")
+    log_line=$(squid_log_line "${url}" "${seen}") || rc=$?
+    if ((rc == 2)); then
+        error "Could not read the squid log after requesting ${url}"
+        return 1
+    elif ((rc != 0)); then
+        error "No new squid log entry for ${url} after the request"
+        return 1
+    fi
     if ! echo "${log_line}" | grep -qE "${expected}"; then
-        error "Expected '${expected}' in squid log but got: ${log_line:-<no matching entry>}"
+        error "Expected '${expected}' in squid log but got: ${log_line}"
         return 1
     fi
     success "${expected} confirmed for ${url}"
@@ -182,7 +209,7 @@ run_http_test() {
     section "Testing HTTP Cache"
     # A pod cannot be re-run in place; remove one left by a --skip-cleanup run.
     kubectl delete "${TEST_TARGET}" --ignore-not-found --wait=true 2>/dev/null
-    kubectl run "${TEST_TARGET#pod/}" --image="${CURL_IMAGE}" --restart=Never -- sleep 30
+    kubectl run "${TEST_TARGET#pod/}" --image="${CURL_IMAGE}" --restart=Never -- sleep 300
     kubectl wait --for=condition=Ready "${TEST_TARGET}" --timeout=60s
 
     run_cache_test "${HTTP_TEST_URL}" -x "${PROXY_URL}"
