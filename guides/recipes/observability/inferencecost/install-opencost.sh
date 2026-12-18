@@ -47,7 +47,7 @@ Options:
   --install-prometheus          Force-install kube-prometheus-stack alongside OpenCost
   --pricing-config FILE         Path to a pre-filled pricing JSON (skips interactive prompt)
   --cluster-id NAME             Cluster identifier label (default: llm-d)
-  -g, --context FILE            Path to a specific kubeconfig context
+  -g, --context FILE            Path to a specific kubeconfig file (must not contain ':')
   -y, --yes                     Accept default prices without interactive confirmation
   -u, --uninstall               Uninstall OpenCost
       --image REPO:TAG          Use a specific OpenCost image (e.g. "ghcr.io/opencost/opencost:develop-latest@sha256:...")
@@ -130,14 +130,15 @@ parse_args() {
 setup_env() {
   if [[ -n "$KUBERNETES_CONTEXT" ]]; then
     [[ -f "$KUBERNETES_CONTEXT" ]] || die "Context file not found: $KUBERNETES_CONTEXT"
-    KCMD="kubectl --kubeconfig $KUBERNETES_CONTEXT"
-    HCMD="helm --kubeconfig $KUBERNETES_CONTEXT"
-    OCMD="oc --kubeconfig $KUBERNETES_CONTEXT"
-  else
-    KCMD="kubectl"
-    HCMD="helm"
-    OCMD="oc"
+    # KUBECONFIG splits on ':', so such a path could load a different file.
+    [[ "$KUBERNETES_CONTEXT" != *:* ]] || die "Context file path must not contain ':': $KUBERNETES_CONTEXT"
+    # Exported, not passed as --kubeconfig: install-prometheus-grafana.sh
+    # inherits it, and a path with spaces stays one word.
+    export KUBECONFIG="$KUBERNETES_CONTEXT"
   fi
+  KCMD="kubectl"
+  HCMD="helm"
+  OCMD="oc"
   # Derive a unique Helm release name from the namespace so that cluster-scoped
   # resources (ClusterRole, ClusterRoleBinding) don't collide when multiple
   # OpenCost instances are installed on the same cluster.

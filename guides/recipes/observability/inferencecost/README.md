@@ -85,7 +85,7 @@ The installer:
 | `--install-prometheus` | false | Install kube-prometheus-stack alongside OpenCost |
 | `--pricing-config FILE` | interactive prompt | Path to a pre-filled pricing JSON (skips interactive prompt) |
 | `--cluster-id NAME` | `llm-d` | Cluster identifier label attached to cost metrics |
-| `-g`, `--context FILE` | `$KUBECONFIG` | Path to a specific kubeconfig file |
+| `-g`, `--context FILE` | `$KUBECONFIG` | Path to a specific kubeconfig file (must not contain `:`) |
 | `-y`, `--yes` | false | Accept default GCP prices without interactive confirmation |
 | `-u`, `--uninstall` | — | Uninstall OpenCost and remove its ConfigMaps |
 | `--image REPO:TAG` | upstream release | Deploy a specific OpenCost image |
