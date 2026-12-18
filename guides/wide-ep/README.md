@@ -8,7 +8,7 @@
 
 ## Overview
 
-This guide deploys a large Mixture-of-Experts (MoE) model in a wide expert-parallel (DP/EP) pattern across nodes, with vLLM prefill/decode (P/D) disaggregation and DP-aware routing by the llm-d Router. The NVIDIA GPU and AMD configurations deploy a single [`DisaggregatedSet`](https://lws.sigs.k8s.io/docs/concepts/disaggregatedset/) that manages the prefill and decode `LeaderWorkerSet`s as one versioned unit; the Intel XPU configuration uses two plain `LeaderWorkerSet`s.
+This guide deploys a large Mixture-of-Experts (MoE) model in a wide expert-parallel (DP/EP) pattern across nodes, with vLLM prefill/decode (P/D) disaggregation and DP-aware routing by the llm-d Router. The NVIDIA GPU and AMD configurations deploy a single [`DisaggregatedSet`](https://lws.sigs.k8s.io/docs/concepts/disaggregatedset/) that manages the prefill and decode `LeaderWorkerSet`s as one versioned unit; the Intel XPU configuration uses one aggregated `LeaderWorkerSet` without P/D disaggregation.
 
 The default deployment serves `deepseek-ai/DeepSeek-R1-0528` on 32 NVIDIA H200 GPUs: a prefill and a decode role, each one DP16/EP group across two nodes, with DeepEP for the expert all-to-all and NIXL for the KV transfer over RDMA. Every DP rank runs its own API server port, and the router's `InferencePool` targets all of them, so the router picks a DP rank, not just a pod.
 
@@ -48,7 +48,7 @@ The AMD decode routing sidecar reaches its MoRI-IO peers by their `LeaderWorkerS
 - Have a cluster with RDMA-capable accelerator nodes. For the networking stack and how to verify it, see [RDMA and Networking Configuration](../../docs/infrastructure/rdma/README.md) and the [model server orchestration guide](../../docs/infrastructure/model-server-orchestration.md). For GKE, see the [provider setup doc](../../docs/infrastructure/providers/gke/README.md) and the [GKE overlay cluster prerequisites](modelserver/gpu/vllm/gke/README.md#cluster-prerequisites).
 
 > [!IMPORTANT]
-> The NVIDIA GPU and AMD configurations use an RDMA all-to-all backend (DeepEP, MoRI) for inter-node EP and require all-to-all RDMA connectivity: every NIC on a host must be able to communicate with every NIC on all other hosts. Networks restricted to communicating only between matching NIC IDs (rail-only connectivity) will fail. The Intel XPU configuration uses XCCL and `allgather_reducescatter`; it does not use DeepEP, but still requires full-mesh pod network connectivity between decode and prefill workers.
+> The NVIDIA GPU and AMD configurations use an RDMA all-to-all backend (DeepEP, MoRI) for inter-node EP and require all-to-all RDMA connectivity: every NIC on a host must be able to communicate with every NIC on all other hosts. Networks restricted to communicating only between matching NIC IDs (rail-only connectivity) will fail. The Intel XPU configuration uses XCCL and `allgather_reducescatter`; it does not use DeepEP, but still requires full-mesh pod network connectivity between its decode pods.
 
 - Deploy the [LeaderWorkerSet controller](https://lws.sigs.k8s.io/docs/installation/) `v0.11.1` or newer. When installing with Helm, pass `--set enableDisaggregatedSet=true` to enable the `DisaggregatedSet` validating webhook and RBAC used by the NVIDIA GPU and AMD configurations.
 
@@ -232,7 +232,7 @@ kubectl run curl-test --rm -i --restart=Never \
 
 ## Mechanism Verification
 
-These checks confirm that requests are spread across DP ranks and that every request is disaggregated: prefilled on a prefill rank, with its KV cache transferred to a decode rank.
+These checks confirm that requests are spread across DP ranks. On NVIDIA GPU and AMD, they also confirm that every request is disaggregated: prefilled on a prefill rank, with its KV cache transferred to a decode rank.
 
 **Send a batch of requests** with distinct prompts through the proxy:
 
@@ -291,10 +291,10 @@ done
 
 The script prints one line per role: the number of DP ranks that served requests, the requests they served, and the connector prefix-cache hits.
 
-- **DP/EP**: on NVIDIA GPU and AMD, where each role spans 16 DP ranks, both roles report more than one DP rank. The router picks a rank per request, so the exact counts vary from run to run. On Intel XPU, each role is one TP2 engine with expert parallelism, so each reports one rank.
-- **P/D**: the prefill pods served every request, and the decode pods report connector prefix-cache hits: tokens whose KV cache was transferred from a prefill rank instead of being recomputed. Without disaggregation, the prefill counters stay at zero.
+- **DP/EP**: on NVIDIA GPU and AMD, where each role spans 16 DP ranks, both roles report more than one DP rank. The router picks a rank per request, so the exact counts vary from run to run. On Intel XPU with `INFRA_PROVIDER=base`, the single decode role spans two DP ranks, one TP8 engine per pod, so it reports up to two ranks. With `xpu-ci`, each pod is an independent TP2 replica with one rank.
+- **P/D**: on NVIDIA GPU and AMD, the prefill pods served every request, and the decode pods report connector prefix-cache hits: tokens whose KV cache was transferred from a prefill rank instead of being recomputed. Without disaggregation, the prefill counters stay at zero. Intel XPU serves both phases in each pod, so the script prints only a decode line, with zero connector prefix-cache hits.
 
-If you enabled monitoring (`MONITORING=true`), the router also counts its P/D decisions:
+On NVIDIA GPU and AMD, if you enabled monitoring (`MONITORING=true`), the router also counts its P/D decisions:
 
 <!-- guide:verify.tests.router_metrics start -->
 ```bash
