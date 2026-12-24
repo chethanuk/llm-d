@@ -96,7 +96,7 @@ We recommend using the upstream images for most guides:
 | **vLLM XPU Omni** | `docker.io/vllm/vllm-omni-xpu` | `v0.34.0` |
 | **vLLM ROCM** | `docker.io/vllm/vllm-openai-rocm` | `v0.30.0` |
 | **vLLM ROCM Omni** | `docker.io/vllm/vllm-omni-rocm` | `v0.28.0` |
-| **vLLM CPU** | `docker.io/vllm/vllm-openai-cpu` | `v0.34.0` |
+| **vLLM CPU** | `docker.io/vllm/vllm-openai-cpu` | `v0.35.0` |
 | **SGLang** | `docker.io/lmsysorg/sglang` | `v0.5.20` |
 | **SGLang XPU** | `docker.io/lmsysorg/sglang` | `v1.0.0-xpu` |
 | **TRTLLM** | `nvcr.io/nvidia/tensorrt-llm/release` | `1.3.0rc28` |
