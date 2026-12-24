@@ -83,10 +83,10 @@ def send_background_load(igw_url, model_name, duration_sec=60, concurrency=6):
             done = [f for f in futures if f.done()]
             for f in done:
                 futures.remove(f)
-                req_count += 1
+                req_count += f.result()
             time.sleep(0.2)
         for f in as_completed(futures):
-            req_count += 1
+            req_count += f.result()
 
     print(f"[*] Background saturation load finished. Completed {req_count} completions.")
 
@@ -139,6 +139,7 @@ def publish_traffic(project_id, model):
             else:
                 failed += 1
     print(f"[*] Finished publishing: {success} succeeded, {failed} failed.")
+    return failed == 0
 
 def main():
     parser = argparse.ArgumentParser(description="Multi-tenant async processor Pub/Sub stress test")
@@ -170,8 +171,10 @@ def main():
             bg_future = exec_main.submit(send_background_load, igw_url, args.model, args.duration)
             time.sleep(6)  # allow saturation to reach threshold
             pub_future = exec_main.submit(publish_traffic, args.project, args.model)
-            pub_future.result()
+            published = pub_future.result()
             bg_future.result()
+        if not published:
+            sys.exit("[!] Publishing failed; see the errors above.")
 
         print("[*] Load complete. Allowing 15s for queues to settle...")
         time.sleep(15)
