@@ -62,11 +62,14 @@ echo "Certificate/key pair verified."
 # Step 3: Create Kubernetes secrets
 # ---------------------------------------------------------------------------
 echo "Applying Kubernetes secret 'squid-ssl-certs' (cert + key)..."
-kubectl create secret generic squid-ssl-certs \
+SECRET=$(kubectl create secret generic squid-ssl-certs \
   --from-file=squid-ca-cert.pem="$CERT" \
   --from-file=squid-ca-key.pem="$KEY" \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
-  --dry-run=client -o yaml | kubectl apply -f -
+  --dry-run=client -o yaml)
+# Tells deploy-and-test-squid.sh that there may be secrets to clean up.
+touch "$OUT_DIR/.apply-started"
+echo "$SECRET" | kubectl apply -f -
 
 echo "Applying Kubernetes secret 'squid-ca-public-cert' (cert only)..."
 kubectl create secret generic squid-ca-public-cert \

@@ -39,6 +39,8 @@ PLATFORM="k8s"
 KUBE_CONTEXT=""
 REGISTRY="${SQUID_IMAGE_REGISTRY:-}" # Reads from ENV var if set
 BUILD_PUSH=false
+CERT_DIR=""
+DEPLOY_STARTED=false
 
 # --- Logging Helpers -----------------------------------------------------------
 GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'
@@ -93,16 +95,22 @@ cleanup() {
 
     if [[ ${SKIP_CLEANUP} == true ]]; then
         echo "  Resources left in place for inspection (--skip-cleanup)."
+        [[ -z "${CERT_DIR}" ]] || echo "  Certificates: ${CERT_DIR}"
         return
     fi
-    kubectl delete "${TEST_TARGET}" --ignore-not-found --wait=false 2>/dev/null || true
-    kubectl delete -f "${SERVICE_YAML}" --ignore-not-found 2>/dev/null || true
-    kubectl delete -k "${KUSTOMIZE_DIR}" --ignore-not-found 2>/dev/null || true
-    if [[ "${MODE}" == "ssl-bump" ]]; then
-        kubectl delete secret "${SSL_SECRETS[@]}" --ignore-not-found 2>/dev/null || true
-        rm -rf "${SCRIPT_DIR}/squid-ssl-certs"
+    # Deletes go by name, so delete only what this run started to apply.
+    if [[ ${DEPLOY_STARTED} == true ]]; then
+        kubectl delete "${TEST_TARGET}" --ignore-not-found --wait=false 2>/dev/null || true
+        kubectl delete -f "${SERVICE_YAML}" --ignore-not-found 2>/dev/null || true
+        kubectl delete -k "${KUSTOMIZE_DIR}" --ignore-not-found 2>/dev/null || true
     fi
-    echo "  multimedia-downloader resources deleted."
+    if [[ -n "${CERT_DIR}" ]]; then
+        if [[ -f "${CERT_DIR}/.apply-started" ]]; then
+            kubectl delete secret "${SSL_SECRETS[@]}" --ignore-not-found 2>/dev/null || true
+        fi
+        rm -rf "${CERT_DIR}"
+    fi
+    echo "  Deleted what this run applied."
 }
 
 build_and_push_image() {
@@ -123,6 +131,7 @@ setup_context() {
 
 deploy_squid() {
     section "Deploying squid (mode: ${MODE}, overlay: ${PLATFORM})"
+    DEPLOY_STARTED=true
     kubectl apply -k "${KUSTOMIZE_DIR}"
     if [[ "${MODE}" == "ssl-bump" ]]; then
         kubectl set image deployment/multimedia-downloader squid="${SSL_BUMP_IMAGE}"
@@ -190,8 +199,9 @@ run_http_test() {
 
 run_ssl_bump_test() {
     section "Generating SSL certificates"
-    rm -rf "${SCRIPT_DIR}/squid-ssl-certs"
-    "${SCRIPT_DIR}/generate-ssl-certs.sh" --out-dir "${SCRIPT_DIR}/squid-ssl-certs" --org "${SSL_CA_ORG}"
+    # A new directory, so cleanup cannot read the marker of another run.
+    CERT_DIR="$(mktemp -d)"
+    "${SCRIPT_DIR}/generate-ssl-certs.sh" --out-dir "${CERT_DIR}" --org "${SSL_CA_ORG}"
     success "SSL certificates generated"
 
     # Must generate certs BEFORE deploying squid so the secret exists
