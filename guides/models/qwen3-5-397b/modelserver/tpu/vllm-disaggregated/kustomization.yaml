@@ -9,6 +9,13 @@ components:
   - ../../../../../recipes/modelserver/components/images/torch-tpu-vllm/release
   - ../../../../../recipes/modelserver/components/disaggregatedset-schema
 
+# TODO: Remove override once these envs are ported to Raiden Stage-3. vllm-torchtpu
+# v0.34.0 refuses TPU_SIDE_CHANNEL_PORT, TPU_KV_SHM_POOL_GB and TPU_KV_TRANSFER_NAMESPACE
+# (removed ZMQ/SHM backend) at startup.
+images:
+  - name: docker.io/vllm/vllm-torchtpu
+    newTag: v0.33.0
+
 labels:
   - pairs:
       llm-d.ai/model: Qwen3.5-397B-A17B-FP8

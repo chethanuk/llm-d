@@ -9,6 +9,13 @@ components:
   - ../../../../../../recipes/modelserver/components/images/torch-tpu-vllm/release
   - ../../../../../../recipes/modelserver/components/disaggregatedset-schema
 
+# TODO: Remove override once this pair moves to Raiden Stage-3. vllm-torchtpu v0.34.0
+# requires TPU_USE_RAIDEN_KV_CACHE_MANAGER plus an admission flag (none admits Qwen3-32B
+# at TP=8) and refuses the envs of the removed ZMQ/SHM backend.
+images:
+  - name: docker.io/vllm/vllm-torchtpu
+    newTag: v0.33.0
+
 labels:
   - pairs:
       llm-d.ai/model: Qwen3-32B
