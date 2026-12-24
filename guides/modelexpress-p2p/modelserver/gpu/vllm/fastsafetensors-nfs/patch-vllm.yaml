@@ -48,8 +48,8 @@ spec:
               value: "/pylibs"
             - name: HF_HUB_OFFLINE
               value: "1"
-            - name: VLLM_RPC_TIMEOUT
-              value: "7200000"
+            - name: VLLM_ENGINE_READY_TIMEOUT_S
+              value: "3600"
           resources:
             limits:
               cpu: '16'
