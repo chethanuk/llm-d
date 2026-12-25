@@ -1,0 +1,13 @@
+diff --git a/guides/precise-prefix-cache-routing/modelserver/gpu/vllm/base/patch-vllm.yaml b/guides/precise-prefix-cache-routing/modelserver/gpu/vllm/base/patch-vllm.yaml
+index ccd1879d..d644d29c 100644
+--- a/guides/precise-prefix-cache-routing/modelserver/gpu/vllm/base/patch-vllm.yaml
++++ b/guides/precise-prefix-cache-routing/modelserver/gpu/vllm/base/patch-vllm.yaml
+@@ -22,7 +22,7 @@ spec:
+             - "--tensor-parallel-size=2"
+             - "--block-size=64"
+             - "--kv-events-config"
+-            - '{"enable_kv_cache_events":true,"publisher":"zmq","endpoint":"$(KV_EVENTS_ENDPOINT)","replay_endpoint":"$(KV_EVENTS_REPLAY_ENDPOINT)","topic":"kv@Qwen/Qwen3-32B"}'
++            - '{"enable_kv_cache_events":true,"publisher":"zmq","endpoint":"$(KV_EVENTS_ENDPOINT)","replay_endpoint":"$(KV_EVENTS_REPLAY_ENDPOINT)","topic":"kv@$(POD_IP):$(POD_PORT)@Qwen/Qwen3-32B"}'
+             # Drain in-flight requests on SIGTERM. Sized with the grace period in
+             # recipes/modelserver/components/graceful-shutdown; raise both together.
+             - "--shutdown-timeout=45"

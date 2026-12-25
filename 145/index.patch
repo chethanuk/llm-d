@@ -1,0 +1,84 @@
+diff --git a/helpers/multimedia-downloader/implementations/squid/test/deploy-and-test-squid.sh b/helpers/multimedia-downloader/implementations/squid/test/deploy-and-test-squid.sh
+index d698bdf9..b41331ba 100755
+--- a/helpers/multimedia-downloader/implementations/squid/test/deploy-and-test-squid.sh
++++ b/helpers/multimedia-downloader/implementations/squid/test/deploy-and-test-squid.sh
+@@ -39,8 +39,6 @@ PLATFORM="k8s"
+ KUBE_CONTEXT=""
+ REGISTRY="${SQUID_IMAGE_REGISTRY:-}" # Reads from ENV var if set
+ BUILD_PUSH=false
+-CERT_DIR=""
+-DEPLOY_STARTED=false
+ 
+ # --- Logging Helpers -----------------------------------------------------------
+ GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'
+@@ -95,22 +93,16 @@ cleanup() {
+ 
+     if [[ ${SKIP_CLEANUP} == true ]]; then
+         echo "  Resources left in place for inspection (--skip-cleanup)."
+-        [[ -z "${CERT_DIR}" ]] || echo "  Certificates: ${CERT_DIR}"
+         return
+     fi
+-    # Deletes go by name, so delete only what this run started to apply.
+-    if [[ ${DEPLOY_STARTED} == true ]]; then
+-        kubectl delete "${TEST_TARGET}" --ignore-not-found --wait=false 2>/dev/null || true
+-        kubectl delete -f "${SERVICE_YAML}" --ignore-not-found 2>/dev/null || true
+-        kubectl delete -k "${KUSTOMIZE_DIR}" --ignore-not-found 2>/dev/null || true
+-    fi
+-    if [[ -n "${CERT_DIR}" ]]; then
+-        if [[ -f "${CERT_DIR}/.apply-started" ]]; then
+-            kubectl delete secret "${SSL_SECRETS[@]}" --ignore-not-found 2>/dev/null || true
+-        fi
+-        rm -rf "${CERT_DIR}"
++    kubectl delete "${TEST_TARGET}" --ignore-not-found --wait=false 2>/dev/null || true
++    kubectl delete -f "${SERVICE_YAML}" --ignore-not-found 2>/dev/null || true
++    kubectl delete -k "${KUSTOMIZE_DIR}" --ignore-not-found 2>/dev/null || true
++    if [[ "${MODE}" == "ssl-bump" ]]; then
++        kubectl delete secret "${SSL_SECRETS[@]}" --ignore-not-found 2>/dev/null || true
++        rm -rf "${SCRIPT_DIR}/squid-ssl-certs"
+     fi
+-    echo "  Deleted what this run applied."
++    echo "  multimedia-downloader resources deleted."
+ }
+ 
+ build_and_push_image() {
+@@ -131,7 +123,6 @@ setup_context() {
+ 
+ deploy_squid() {
+     section "Deploying squid (mode: ${MODE}, overlay: ${PLATFORM})"
+-    DEPLOY_STARTED=true
+     kubectl apply -k "${KUSTOMIZE_DIR}"
+     if [[ "${MODE}" == "ssl-bump" ]]; then
+         kubectl set image deployment/multimedia-downloader squid="${SSL_BUMP_IMAGE}"
+@@ -199,9 +190,8 @@ run_http_test() {
+ 
+ run_ssl_bump_test() {
+     section "Generating SSL certificates"
+-    # A new directory, so cleanup cannot read the marker of another run.
+-    CERT_DIR="$(mktemp -d)"
+-    "${SCRIPT_DIR}/generate-ssl-certs.sh" --out-dir "${CERT_DIR}" --org "${SSL_CA_ORG}"
++    rm -rf "${SCRIPT_DIR}/squid-ssl-certs"
++    "${SCRIPT_DIR}/generate-ssl-certs.sh" --out-dir "${SCRIPT_DIR}/squid-ssl-certs" --org "${SSL_CA_ORG}"
+     success "SSL certificates generated"
+ 
+     # Must generate certs BEFORE deploying squid so the secret exists
+diff --git a/helpers/multimedia-downloader/implementations/squid/test/generate-ssl-certs.sh b/helpers/multimedia-downloader/implementations/squid/test/generate-ssl-certs.sh
+index da963717..fefba615 100755
+--- a/helpers/multimedia-downloader/implementations/squid/test/generate-ssl-certs.sh
++++ b/helpers/multimedia-downloader/implementations/squid/test/generate-ssl-certs.sh
+@@ -62,14 +62,11 @@ echo "Certificate/key pair verified."
+ # Step 3: Create Kubernetes secrets
+ # ---------------------------------------------------------------------------
+ echo "Applying Kubernetes secret 'squid-ssl-certs' (cert + key)..."
+-SECRET=$(kubectl create secret generic squid-ssl-certs \
++kubectl create secret generic squid-ssl-certs \
+   --from-file=squid-ca-cert.pem="$CERT" \
+   --from-file=squid-ca-key.pem="$KEY" \
+   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
+-  --dry-run=client -o yaml)
+-# Tells deploy-and-test-squid.sh that there may be secrets to clean up.
+-touch "$OUT_DIR/.apply-started"
+-echo "$SECRET" | kubectl apply -f -
++  --dry-run=client -o yaml | kubectl apply -f -
+ 
+ echo "Applying Kubernetes secret 'squid-ca-public-cert' (cert only)..."
+ kubectl create secret generic squid-ca-public-cert \
