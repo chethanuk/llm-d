@@ -933,10 +933,11 @@ limits](../../docs/architecture/router/flow-control.md#resource-guardrails--memo
 protect the EPP's memory, and the [saturation
 detector](../../docs/architecture/router/flow-control.md#the-dispatch-lifecycle) holds dispatch to protect the model
 servers. The default profile, [router/flow-control.values.yaml](./router/flow-control.values.yaml), runs
-`concurrency-detector`, which computes saturation from the EPP's own in-flight request count over `maxConcurrency` times
-the number of candidate endpoints. The [Use Case 3](#use-case-3-prefix-cache-cascade-protection) profile runs
-`utilization-detector`, which computes it from each model server's waiting queue and KV cache usage. The limits and TTL
-quoted below are those of the default profile.
+`concurrency-detector`, which computes saturation from the EPP's own count of in-flight and dispatching requests over
+`maxConcurrency` times the number of candidate endpoints. The [Use Case 3](#use-case-3-prefix-cache-cascade-protection) profile runs
+`utilization-detector`, which computes it from each model server's waiting queue and KV cache usage, adjusted for
+requests the last scrape missed. The limits and TTL quoted below are those of the default profile unless Use Case 3 is
+named.
 
 ### Key metrics for this path
 
@@ -944,45 +945,52 @@ quoted below are those of the default profile.
 | ------ | ------------------------------- | ------------- |
 | Queue depth by band (`llm_d_epp_flow_control_queue_size` by `priority`) | Shows who is waiting. Compare the three bands (`100`, `0`, `-10`) rather than the total, since separating them is what this guide configures. Per-flow series appear only after a flow's first request | [PromQL → Flow Control](../../docs/operations/observability/promql.md#flow-control) |
 | Queue wait by band (`llm_d_epp_flow_control_request_queue_duration_seconds` by `priority`) | The latency cost of queuing. A long wait in the `-10` band while the `100` band flows is the intended behavior | [Router metrics → Flow Control](../../docs/operations/observability/router-metrics.md#flow-control) |
-| Band capacity (`llm_d_epp_flow_control_capacity_utilization_requests` by `priority`) | Fraction of each band's `maxRequests` (500, 200 and 50 here) in use. A band approaching `1.0` is the early warning for a 429. The per-band limits bind well before the global `1k` requests. Each band also keeps the default `maxBytes` of `1G`, which binds first only for large prompts, so the global `10Gi` never binds here | [Router metrics → Flow Control](../../docs/operations/observability/router-metrics.md#flow-control) |
-| Pool saturation (`llm_d_epp_flow_control_pool_saturation`) | The dispatch gate. At or above `1.0`, flow control holds requests in the queue. Sustained high values under real load are the signal to scale | [PromQL → Flow Control](../../docs/operations/observability/promql.md#flow-control) |
-| Outcomes (`llm_d_epp_flow_control_requests_total` by `outcome`) | Separates `Dispatched` requests from shed ones. Expect `RejectedCapacity` for a full band, `EvictedTTL` for a queued request that outlived its TTL, and `EvictedContextCancelled` for a client that disconnected while queued. A rolling update of the EPP also drains queued requests as `EvictedOther` (503, `rejected-shutting-down`) | [Router metrics → Flow Control](../../docs/operations/observability/router-metrics.md#flow-control) |
+| Band capacity (`llm_d_epp_flow_control_capacity_utilization_requests` by `priority`) | Fraction of each band's `maxRequests` (500, 200 and 50 here) in use. A band approaching `1.0` is the early warning for a 429. The per-band limits bind well before the global `1k` requests. Each band also keeps the default `maxBytes` of `1G`, which binds first only for large prompts, so the global `10Gi` never binds here. In Use Case 3 the global `10Gi` can bind first, so watch `llm_d_epp_flow_control_global_capacity_utilization_bytes` too | [Router metrics → Flow Control](../../docs/operations/observability/router-metrics.md#flow-control) |
+| Pool saturation (`llm_d_epp_flow_control_pool_saturation` with `stage="effective"`) | The dispatch gate. At or above `1.0`, flow control holds requests in the queue. Sustained high values under real load are the signal to scale | [PromQL → Flow Control](../../docs/operations/observability/promql.md#flow-control) |
+| Outcomes (`llm_d_epp_flow_control_requests_total` by `outcome`) | Separates `Dispatched` requests from shed ones. Expect `RejectedCapacity` for a full queue limit, `EvictedTTL` for a queued request that outlived its TTL, and `EvictedContextCancelled` for a client that disconnected while queued. A rolling update of the EPP also drains queued requests as `EvictedOther` (503, `rejected-shutting-down`) | [Router metrics → Flow Control](../../docs/operations/observability/router-metrics.md#flow-control) |
 
 The vLLM load gauges (`vllm:num_requests_running`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc`) are useful
-as a cross-check on `pool_saturation`. `concurrency-detector` reads none of them, while
-`utilization-detector` reads the waiting and KV cache values. See [Model Server Metrics →
+as a cross-check on `pool_saturation`. `concurrency-detector` reads none of them. `utilization-detector` starts from
+these values and adjusts them, so its result does not have to match the gauges exactly. See [Model Server Metrics →
 vLLM](../../docs/operations/observability/model-server-metrics.md#vllm).
 
 ### Common failure modes
 
 * **Queue depth stays at zero under load**: either the load never saturates the pool, or the EPP is not in the request
   path. A sequential or lightly concurrent burst dispatches immediately, which is why [Use Case
-  2](#use-case-2-backpressure-management) drives sustained concurrency. If the queue stays empty while the model
-  servers are clearly overloaded in the default profile, `maxConcurrency` in
-  [router/flow-control.values.yaml](./router/flow-control.values.yaml) is higher than the pool can serve; re-derive it
-  with the [tuning guide](../../docs/operations/traffic/flow-control-tuning.md). In Gateway mode, if the EPP is down,
+  2](#use-case-2-backpressure-management) drives sustained concurrency. First check that a request returns `200` and
+  that `llm_d_epp_flow_control_requests_total` rises, then rule out the causes listed in step 3 of Use Case 2. If the
+  queue still stays empty while the model servers are overloaded in the default profile, `maxConcurrency` in
+  [router/flow-control.values.yaml](./router/flow-control.values.yaml) may be higher than the pool can serve; re-derive
+  it with the [tuning guide](../../docs/operations/traffic/flow-control-tuning.md). In Gateway mode, if the EPP is down,
   the router recipe's `failureMode: "FailOpen"` in [base.values.yaml](../recipes/router/base.values.yaml) has the
   Gateway send requests straight to a model server with no queuing, fairness or gating. The EPP's series then go
   absent, while a healthy idle EPP still reports `pool_saturation`. Confirm the EPP pod is Ready and that [step
   3](#3-proof-of-queuing) returns `200` rather than `401`, `403`, or `500`.
 * **Callers get 429s**: read the `x-llm-d-request-dropped-reason` response header and the `outcome` label together.
-  `rejected-saturated` with `outcome="RejectedCapacity"` means a band was full. The header does not say which limit
-  was hit, but with the default profile's limits it is most often the best-effort band (50 requests, lowest priority), unless
-  large prompts fill a band's `1G` byte limit first. `rejected-ttl-expired` with `outcome="EvictedTTL"` means a request
-  waited longer than its TTL without being dispatched. The TTL is `defaultRequestTTL` (`60s`, or `0s` in the Use Case 3
-  profile, which sets no limit) unless the request sets `x-llm-d-inference-ttl`. The queue only fills while the detector
-  is gating, so both cases mean the pool was saturated at the time. If you enabled `prefix-cache-aware-admitter` from
-  Use Case 3, it also returns `rejected-saturated`, but only after flow control has dispatched the request. Those 429s
+  `rejected-saturated` with `outcome="RejectedCapacity"` means a queue limit was reached. The header does not say which
+  one, so compare request and byte utilization by band, and in Use Case 3 the global byte utilization as well.
+  `rejected-ttl-expired` with `outcome="EvictedTTL"` means a request used up its TTL in the queue. The TTL is
+  `defaultRequestTTL` (`60s`, or `0s` in the Use Case 3 profile, which sets no limit). A positive
+  `x-llm-d-inference-ttl` header can shorten it, or set one where the profile has none, but cannot extend it. Check
+  `pool_saturation` over the same period to see whether dispatch was being held. If you enabled
+  `prefix-cache-aware-admitter` from Use Case 3, it also returns `rejected-saturated`, but only after flow control has dispatched the request. Those 429s
   show up as `outcome="shed_cold"` in `llm_d_epp_prefix_cache_aware_admitter_decisions_total`, not as
   `RejectedCapacity`. The [EPP HTTP headers
-  reference](../../docs/api-reference/epp-http-headers.md#dropped-reason-values) lists every drop reason.
-* **`pool_saturation` pinned at `1.0` while the model servers look idle**: the detector most likely has zero candidate
-  endpoints, and both detectors report `1.0` by design in that case. `llm_d_epp_ready_endpoints` then reads
-  `0`, and callers get 503 with `rejected-no-endpoints` (`outcome="RejectedNoEndpoints"` or `EvictedNoEndpoints`) rather
-  than 429. Check that `router.modelServers.matchLabels` in
-  the router values file you deployed matches the model server pods' labels (`kubectl
-  get pods -n ${NAMESPACE} --show-labels`) and that those pods are Ready. A low `maxConcurrency` does not cause this
-  symptom, because saturation still tracks real in-flight work.
+  reference](../../docs/api-reference/epp-http-headers.md#dropped-reason-values) describes these drop reasons.
+* **`pool_saturation` pinned at `1.0` while the model servers look idle**: there are two likely causes.
+  * *Stale metrics (Use Case 3 only)*: check `llm_d_epp_flow_control_stale_endpoints` first. `utilization-detector`
+    counts an endpoint as saturated when its metrics are missing or older than `2s`, so if every endpoint is stale the
+    pool reads `1.0`. Check that the EPP can scrape the model servers before you scale. `llm_d_epp_ready_endpoints`
+    counts only pods with fresh metrics, so it can also read `0` here.
+  * *No candidate endpoints*: both detectors report `1.0` by design. In Use Case 3 the stale endpoint count is then `0`.
+    Requests wait in the queue for an endpoint. Callers get 503 with `rejected-no-endpoints` rather than 429, either at once when the
+    queue is full (`outcome="RejectedNoEndpoints"`) or when the wait runs out (`outcome="EvictedNoEndpoints"`). That
+    wait is `60s` in the default profile. Use Case 3 sets no limit, so clients may time out first. Check that
+    `router.modelServers.matchLabels` in the router values file you deployed matches the model server pods' labels
+    (`kubectl get pods -n ${NAMESPACE} --show-labels`) and that those pods are Ready.
+
+  A low `maxConcurrency` does not cause this symptom, because saturation still tracks real in-flight work.
 * **Queuing happens but priorities do not separate**: a request without the `x-llm-d-inference-objective` header lands
   in the priority `0` band, so a client that omits it is served as Standard. Confirm `objectives.yaml` is applied with
   `poolRefs` that match the InferencePool, then run the per-priority check in [Use Case 1, step
