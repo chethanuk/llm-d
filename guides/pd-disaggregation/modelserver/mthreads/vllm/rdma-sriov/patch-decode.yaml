@@ -27,6 +27,9 @@ spec:
                     - --max-num-batched-tokens=2048
                     - --gpu-memory-utilization=0.5
                     - --disable-access-log-for-endpoints=/health,/metrics,/v1/models
+                    - --enable-auto-tool-choice
+                    - --tool-call-parser=hermes
+                    - --reasoning-parser=qwen3
                     - --kv-transfer-config
                     # device_name is the RDMA device of the VF injected by the NAD.
                     # Example value; replace it with the device on your node.
