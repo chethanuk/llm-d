@@ -16,7 +16,11 @@ mkdir -p "$STUB_DIR"
 # kubectl plus links to the tools it needs. It cannot reach a real kubectl,
 # kubeconfig or an exported kubectl function.
 for tool in bash env cat dirname grep awk sed tail sleep seq wc; do
-  ln -s "$(command -v "$tool")" "${STUB_DIR}/${tool}"
+  tool_path="$(type -P "$tool")"
+  if [[ "$tool_path" != /* ]]; then
+    tool_path="$PWD/$tool_path"
+  fi
+  ln -s "$tool_path" "${STUB_DIR}/${tool}"
 done
 cat > "${STUB_DIR}/kubectl" <<'STUB'
 #!/usr/bin/env bash
