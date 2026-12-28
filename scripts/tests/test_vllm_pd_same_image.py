@@ -1,13 +1,10 @@
 """Prefill and decode of a guide must run the same model server image.
 
-vLLM's NixlConnector checks a compatibility hash on every P/D handshake. The
-hash covers the vLLM version and ``NIXL_CONNECTOR_VERSION`` (16 on v0.34.0, 17
-on v0.35.0), and ``enforce_handshake_compat`` defaults to true, so a guide
-whose prefill and decode roles render different vLLM builds fails every KV
-transfer. Bumping one role's image without the other is the easy mistake.
+With handshake compatibility checking enabled by default, NixlConnector
+rejects peers with different compatibility hashes. The hash includes the vLLM
+version and the NIXL connector version (20 in vLLM v0.36.0).
 
-The second test pins the floor for P/D guides on the upstream CUDA release
-image: v0.35.0, the first release with NIXL connector version 17.
+The minimum version for P/D guides using the shared CUDA release is v0.36.0.
 """
 
 from __future__ import annotations
@@ -24,7 +21,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 ROLES = ("prefill", "decode")
 UPSTREAM_CUDA = re.compile(r"^(?:docker\.io/)?vllm/vllm-openai:v(\d+)\.(\d+)\.(\d+)$")
-NIXL_V17_RELEASE = (0, 35, 0)
+MIN_CUDA_RELEASE = (0, 36, 0)
 
 
 def overlay_dirs() -> list[Path]:
@@ -58,7 +55,11 @@ def pod_specs(doc: dict):
 def pd_images(overlay: Path) -> dict[str, set[str]] | None:
     """Model server image per P/D role; containers[0] is the model server by convention."""
     result = subprocess.run(
-        ["kubectl", "kustomize", str(overlay)], capture_output=True, text=True, timeout=120
+        ["kubectl", "kustomize", str(overlay)],
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=120,
     )
     # Some recipe bases are excluded from the kustomize dry-run job, so fail here too.
     assert result.returncode == 0, f"kustomize build {overlay} failed: {result.stderr}"
@@ -94,14 +95,14 @@ def test_prefill_and_decode_run_the_same_image(pd_overlays) -> None:
     assert not mismatched, f"P and D render different images: {mismatched}"
 
 
-def test_pd_overlays_on_upstream_cuda_release_speak_nixl_v17(pd_overlays) -> None:
+def test_pd_overlays_use_minimum_cuda_release(pd_overlays) -> None:
     stale, checked = {}, 0
     for overlay, images in pd_overlays.items():
         for image in images["prefill"] | images["decode"]:
             match = UPSTREAM_CUDA.match(image)
             if match:
                 checked += 1
-                if tuple(map(int, match.groups())) < NIXL_V17_RELEASE:
+                if tuple(map(int, match.groups())) < MIN_CUDA_RELEASE:
                     stale[overlay] = image
     assert checked, "no P/D overlay renders an upstream vllm-openai release tag; check UPSTREAM_CUDA"
-    assert not stale, f"P/D overlays below vLLM v0.35.0: {stale}"
+    assert not stale, f"P/D overlays below vLLM v0.36.0: {stale}"
