@@ -4,13 +4,19 @@ The pre-commit markdownlint hook enforces MD060 (table-column-style) in compact
 mode, which requires one space around each pipe around content and a single
 space inside empty cells (``| |``). These tests keep the matrix generators and
 release/README.md aligned with MD060 so pre-commit and sync-nightly-matrix do
-not conflict.
+not conflict, and keep the nightly matrix in release/README.md equal to the
+generator output.
 """
 
+import difflib
 import importlib.util
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 SCRIPTS_DIR = Path(__file__).parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
@@ -78,3 +84,57 @@ def test_release_readme_matrices_are_md060_compact():
         assert section is not None
         table_lines = [line for line in section.splitlines() if line.startswith("|")]
         _assert_md060_compact_table(table_lines)
+
+
+def test_release_readme_nightly_matrix_matches_nightly_workflows():
+    nightly = _load_script("sync_nightly_matrix", "sync-nightly-matrix.py")
+    current = mc.extract_matrix(mc.read_readme(), nightly.MATRIX_START, nightly.MATRIX_END)
+    assert current is not None
+    expected = nightly.generate_table(mc.discover_workflows())
+    diff = "".join(
+        difflib.unified_diff(
+            current.strip().splitlines(keepends=True),
+            expected.strip().splitlines(keepends=True),
+            fromfile="release/README.md",
+            tofile="generated",
+        )
+    )
+    assert current.strip() == expected.strip(), f"Run: python scripts/sync-nightly-matrix.py --fix\n{diff}"
+
+
+_ROCM_SGLANG_BADGE = "precise-prefix-cache-routing-rocm-sglang.json"
+
+
+@pytest.mark.parametrize(
+    ("args", "release_team", "want_exit", "want_synced"),
+    [
+        pytest.param(["--check"], False, 0, False, id="check-without-marker-stays-silent"),
+        pytest.param(["--check"], True, 1, False, id="check-with-marker-reports-drift"),
+        pytest.param(["--fix"], False, 0, True, id="fix-without-marker-regenerates"),
+        pytest.param(["--fix"], True, 0, True, id="fix-with-marker-regenerates"),
+    ],
+)
+def test_sync_nightly_matrix_cli_on_stale_readme(tmp_path, args, release_team, want_exit, want_synced):
+    repo = Path(__file__).parents[2]
+    (tmp_path / "scripts").mkdir()
+    for name in ("matrix_common.py", "sync-nightly-matrix.py"):
+        shutil.copy(repo / "scripts" / name, tmp_path / "scripts" / name)
+    shutil.copytree(repo / ".github" / "workflows", tmp_path / ".github" / "workflows")
+    synced = (repo / "release" / "README.md").read_text(encoding="utf-8")
+    badge = next(b for b in re.findall(r"\[!\[[^]]*\]\([^)]*\)\]\([^)]*\)", synced) if _ROCM_SGLANG_BADGE in b)
+    stale = synced.replace(f" {badge}", "", 1)
+    (tmp_path / "release").mkdir()
+    readme = tmp_path / "release" / "README.md"
+    readme.write_text(stale, encoding="utf-8")
+    if release_team:
+        (tmp_path / ".release-team").touch()
+
+    result = subprocess.run(
+        [sys.executable, str(tmp_path / "scripts" / "sync-nightly-matrix.py"), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == want_exit, result.stderr
+    assert (readme.read_text(encoding="utf-8") == synced) is want_synced
