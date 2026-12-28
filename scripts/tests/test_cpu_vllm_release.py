@@ -18,7 +18,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 CPU_RELEASE = re.compile(r"^docker\.io/vllm/vllm-openai-cpu:v(\d+)\.(\d+)\.(\d+)$")
-FLOOR = (0, 35, 0)
+FLOOR = (0, 36, 0)
 VLLM_COMMANDS = (["vllm", "serve"], ["vllm", "launch", "render"])
 CPU_SERVER = "precise-prefix-cache-routing/modelserver/cpu/vllm/base"
 CPU_POOL = "precise-prefix-cache-routing/modelserver/cpu/vllm/tokenizer"
