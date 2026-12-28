@@ -87,8 +87,10 @@ prerequisites:
     - when: {ACCELERATOR_TYPE: [amd]}
       skip_in: [ci]
       run: |
-        pvc=$(kubectl get pvc model-pvc -n ${NAMESPACE} --ignore-not-found -o name)
-        [ -n "${pvc}" ] || kubectl create -n ${NAMESPACE} -f - <<EOF
+        (
+          pvc=$(kubectl get pvc model-pvc -n "${NAMESPACE}" --ignore-not-found -o name) || exit "$?"
+          if [ -z "${pvc}" ]; then
+            kubectl create -n "${NAMESPACE}" -f - <<EOF
         apiVersion: v1
         kind: PersistentVolumeClaim
         metadata:
@@ -99,6 +101,8 @@ prerequisites:
             requests:
               storage: 1Ti
         EOF
+          fi
+        )
   secrets:
     - skip_in: [ci]
       run: |

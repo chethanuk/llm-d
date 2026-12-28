@@ -218,8 +218,46 @@ def test_guide_creates_every_pvc_the_model_server_mounts(
 
     if not contexts and not stub_pvc:  # last: _render skips when kubectl is missing
         docs = _render(ms_path)
-        uncreated = _claims(docs) - _pvcs(docs) - set(names)
-        assert not uncreated, (
-            f"{overlay.relative_to(REPO_ROOT)} mounts PVC(s) {sorted(uncreated)} that no "
-            f"step in the user guide (prerequisites + deploy) creates"
+        needed = _claims(docs) - _pvcs(docs)
+        assert set(names) == needed, (
+            f"{overlay.relative_to(REPO_ROOT)} needs PVC(s) {sorted(needed)}, "
+            f"but the guide creates {sorted(names)}"
         )
+
+
+@pytest.mark.parametrize(
+    ("lookup", "create_exit", "expected_exit", "expected_creates"),
+    [
+        pytest.param("", 0, 0, 1, id="missing-claim-creates"),
+        pytest.param("exists", 0, 0, 0, id="existing-claim-keeps"),
+        pytest.param("error", 0, 1, 0, id="failed-lookup-does-not-create"),
+        pytest.param("", 2, 2, 1, id="failed-create-returns-error"),
+    ],
+)
+def test_readme_model_cache_step_without_errexit(
+    tmp_path, lookup, create_exit, expected_exit, expected_creates
+):
+    readme = (GUIDE_DIR / "README.md").read_text()
+    marker = "<!-- guide:prerequisites.model-cache start -->"
+    block = readme.split(marker, 1)[1].split("```bash\n", 1)[1].split("```", 1)[0]
+    kubectl = tmp_path / "kubectl"
+    kubectl.write_text(KUBECTL_STUB + f"\nexit {create_exit}\n")
+    kubectl.chmod(0o755)
+    capture = tmp_path / "calls"
+    capture.mkdir()
+
+    result = subprocess.run(
+        ["bash", "+e", "-c", block],
+        env={
+            "PATH": f"{tmp_path}:/usr/bin:/bin",
+            "CAPTURE": str(capture),
+            "NAMESPACE": NAMESPACE,
+            "STUB_PVC": lookup,
+        },
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    assert len(list(capture.iterdir())) == expected_creates
+    assert result.returncode == expected_exit, result.stderr

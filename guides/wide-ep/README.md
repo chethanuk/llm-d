@@ -112,7 +112,7 @@ kubectl create namespace ${NAMESPACE} --dry-run=client -o yaml | kubectl apply -
 
 **On AMD, create the model cache PVC.** The prefill and decode pods run on different nodes and share the Hugging Face cache through the claim `model-pvc`, so they stay Pending until it exists. If the default StorageClass does not support `ReadWriteMany`, set `storageClassName` in the manifest before the first run. The step keeps an existing `model-pvc`: check that it is `ReadWriteMany` with room for about 690 GB of DeepSeek-V3 weights.
 
-A claim that reports `waiting for first consumer` is normal before deploy. To replace a claim, delete the model server overlay first if it is deployed, then delete the claim (this also deletes its cached weights), run this step, and deploy again.
+A claim that reports `waiting for first consumer` is normal before deploy. To replace a claim, delete the model server overlay first if it is deployed, then delete the claim. The default `Delete` reclaim policy removes the downloaded weights with the claim. Run this step again before deploying.
 
 <!-- guide:prerequisites.model-cache start -->
 <!-- variants:start -->
@@ -121,8 +121,10 @@ A claim that reports `waiting for first consumer` is normal before deploy. To re
 
 <!-- llm-d-cicd:skip start -->
 ```bash
-pvc=$(kubectl get pvc model-pvc -n ${NAMESPACE} --ignore-not-found -o name)
-[ -n "${pvc}" ] || kubectl create -n ${NAMESPACE} -f - <<EOF
+(
+  pvc=$(kubectl get pvc model-pvc -n "${NAMESPACE}" --ignore-not-found -o name) || exit "$?"
+  if [ -z "${pvc}" ]; then
+    kubectl create -n "${NAMESPACE}" -f - <<EOF
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -133,6 +135,8 @@ spec:
     requests:
       storage: 1Ti
 EOF
+  fi
+)
 ```
 <!-- llm-d-cicd:skip end -->
 
