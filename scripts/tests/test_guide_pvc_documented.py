@@ -123,7 +123,7 @@ def _run_guide(tmp_path: Path, variables: dict[str, str], contexts: set[str], st
         env={
             "PATH": f"{bin_dir}:/usr/bin:/bin",
             "CAPTURE": str(capture),
-            "HF_TOKEN": "hf_dummy",
+            "HF_TOKEN": tmp_path.name,
             "STUB_PVC": stub_pvc,
         },
         capture_output=True,
