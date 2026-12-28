@@ -26,10 +26,16 @@ fi
 elapsed=0
 while true; do
   echo "--- Checking pods (elapsed: ${elapsed}s, timeout: ${TIMEOUT}s) ---"
-  kubectl get pods -l "${LABEL}" -n "${NAMESPACE}"
+  # A failed kubectl call (e.g. a transient API error) must not end the wait early.
+  # The table is display only; a failed count or Ready call discards any partial output and counts as not ready.
+  kubectl get pods -l "${LABEL}" -n "${NAMESPACE}" || true
 
-  total=$(kubectl get pods -l "${LABEL}" -n "${NAMESPACE}" --no-headers 2>/dev/null | wc -l | tr -d '[:space:]')
-  ready=$(kubectl get pods -l "${LABEL}" -n "${NAMESPACE}" -o jsonpath='{range .items[*]}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' 2>/dev/null | grep -c "True" || true)
+  if total=$(kubectl get pods -l "${LABEL}" -n "${NAMESPACE}" --no-headers 2>/dev/null | wc -l | tr -d '[:space:]'); then
+    ready=$(kubectl get pods -l "${LABEL}" -n "${NAMESPACE}" -o jsonpath='{range .items[*]}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' 2>/dev/null | grep -c "True") || ready=0
+  else
+    total=0
+    ready=0
+  fi
   ready=$(echo "${ready}" | tr -d '[:space:]')
 
   echo "----> Ready: ${ready}/${total}"
