@@ -22,7 +22,7 @@ for tool in bash env cat dirname grep awk sed tail sleep seq wc; do
   fi
   ln -s "$tool_path" "${STUB_DIR}/${tool}"
 done
-cat > "${STUB_DIR}/kubectl" <<'STUB'
+"${STUB_DIR}/cat" > "${STUB_DIR}/kubectl" <<'STUB'
 #!/usr/bin/env bash
 # Stub kubectl. STUB_STATE holds the request count and the number of logs
 # calls since the last request; STUB_SCENARIO decides when entries show up.
@@ -110,8 +110,8 @@ for case_line in "${cases[@]}"; do
     reason="output missing [${expected_output}]"
   elif [[ "$expected_rc" == 0 ]] && ! grep -qF -- "TCP_MISS confirmed" <<< "$output"; then
     reason="output missing [TCP_MISS confirmed]"
-  elif [[ "$(cat "${state}/requests" 2>/dev/null || echo 0)" != "$expected_requests" ]]; then
-    reason="expected ${expected_requests} curl requests, got $(cat "${state}/requests" 2>/dev/null || echo 0)"
+  elif [[ "$("${STUB_DIR}/cat" "${state}/requests" 2>/dev/null || echo 0)" != "$expected_requests" ]]; then
+    reason="expected ${expected_requests} curl requests, got $("${STUB_DIR}/cat" "${state}/requests" 2>/dev/null || echo 0)"
   fi
   if [[ -z "$reason" ]]; then
     printf 'PASS: %s\n' "$name"
