@@ -1,4 +1,4 @@
-"""AMD guides that use the amd-vllm/release component run vLLM v0.35.0 or newer on ROCm.
+"""AMD guides that use the amd-vllm/release component run vLLM v0.36.0 or newer on ROCm.
 
 The precise-prefix-cache tokenizer pool reuses that component and swaps only the
 image name to the CPU build, so the pool must render the same vLLM tag as the
@@ -16,7 +16,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-RELEASE = (0, 35, 0)
+RELEASE = (0, 36, 0)
 SERVER = "guides/precise-prefix-cache-routing/modelserver/amd/vllm/base"
 POOL = "guides/precise-prefix-cache-routing/modelserver/amd/vllm/tokenizer"
 TAG = re.compile(r":v(\d+)\.(\d+)\.(\d+)$")
@@ -26,7 +26,11 @@ def render(overlay: str) -> str:
     if not shutil.which("kubectl"):
         pytest.skip("kubectl is required for the kustomize render check")
     result = subprocess.run(
-        ["kubectl", "kustomize", str(ROOT / overlay)], capture_output=True, text=True, timeout=120
+        ["kubectl", "kustomize", str(ROOT / overlay)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
     )
     assert result.returncode == 0, f"kustomize build {overlay} failed: {result.stderr}"
     return result.stdout
@@ -44,7 +48,7 @@ def version(image: str) -> tuple[int, ...]:
     return tuple(int(part) for part in match.groups())
 
 
-def test_amd_release_component_runs_vllm_0_35() -> None:
+def test_amd_release_component_runs_vllm_0_36() -> None:
     component = ROOT / "guides/recipes/modelserver/components/images/amd-vllm/release/kustomization.yaml"
     (entry,) = yaml.safe_load(component.read_text())["images"]
     assert entry["newName"] == "docker.io/vllm/vllm-openai-rocm"
