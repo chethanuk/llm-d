@@ -47,6 +47,8 @@ class GKESnapshotProvider:
 
         target_path = pathlib.Path(os.path.expanduser(self.cache_dir))
         try:
+            if target_path.is_symlink() and target_path.is_dir():
+                raise SnapshotError(f"Refusing to clear a symlinked cache directory: {target_path}")
             if target_path.exists():
                 if target_path.is_file() or target_path.is_symlink():
                     target_path.unlink()
