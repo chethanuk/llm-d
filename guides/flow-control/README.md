@@ -816,6 +816,27 @@ All three reference runs used `precise-prefix-cache-producer` (ZMQ-backed KV-eve
 | **Flow Control ON** (`utilization-detector` `Q=8, KV=0.85`) | **`90.2%`** | `1,388` / `0` | **`0.15 s`** / `69.1 s` | `126` | `61.0% /` **`99.9%`** | `195` |
 | **Flow Control ON + `prefix-cache-aware-admitter`** (sheddable traffic, `priority < 0`) | **`91.5%`** | **`0`** / `1,195` | **`0.33 s / 0.71 s`** | **`0`** | **`84.8%`** / `93.1%` | **`9`** |
 
+#### 4. Troubleshoot cascade protection
+
+If `llm_d_epp_flow_control_pool_saturation{stage="effective"}` stays at `1.0` while the model servers look idle, check
+`llm_d_epp_flow_control_stale_endpoints`. The [cascade-protection profile](./router/flow-control-cascade-protection.values.yaml)
+uses `utilization-detector`, which scores an endpoint as saturated if its metrics are missing or older than `2s`.
+If the stale count is above zero, check whether the EPP can scrape the model servers. An empty candidate pool also
+scores `1.0`, with a stale count of `0`. For an empty pool, check pod readiness and the profile's
+`router.modelServers.matchLabels`. The profile's `defaultRequestTTL: "0s"` lets a client time out while still queued.
+
+To trace HTTP 429s with `x-llm-d-request-dropped-reason: rejected-saturated`, compare the queue and admitter outcomes.
+
+* `llm_d_epp_flow_control_requests_total{outcome="RejectedCapacity"}` counts queue capacity rejections. Check
+  `llm_d_epp_flow_control_global_capacity_utilization_bytes` as well as the band gauges. The bands share the `10Gi` byte
+  cap, so the global cap can fill before any one band does.
+* If you enabled `prefix-cache-aware-admitter`, an increase in
+  `llm_d_epp_prefix_cache_aware_admitter_decisions_total{outcome="shed_cold"}` identifies cold misses that the plugin
+  shed after Flow Control dispatched them.
+
+See the [router metric reference](../../docs/operations/observability/router-metrics.md#flow-control) for the queue and
+saturation gauges.
+
 ## Production Tuning: Deriving `maxConcurrency`
 
 > [!IMPORTANT]
