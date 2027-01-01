@@ -58,6 +58,8 @@ case "$1" in
     exit 0
     ;;
   logs)
+    # Requests go to -abc, so a read of another Running pod is empty and is not a poll.
+    [[ "$STUB_SCENARIO" != pod-replaced && "$2" == multimedia-downloader-def ]] && exit 0
     requests=$(cat "$requests_file" 2>/dev/null || echo 0)
     poll=$(( $(cat "$polls_file" 2>/dev/null || echo 0) + 1 ))
     echo "$poll" > "$polls_file"
