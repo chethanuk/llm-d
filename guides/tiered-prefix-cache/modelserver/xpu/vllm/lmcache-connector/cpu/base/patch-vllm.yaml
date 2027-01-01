@@ -40,6 +40,9 @@ spec:
                     "lmcache.mp.mp_transfer_mode": "engine_driven",
                     "lmcache.mp.use_vmm_api": false}
                 }' \
+                --enable-auto-tool-choice \
+                --tool-call-parser=hermes \
+                --reasoning-parser=qwen3 \
                 --shutdown-timeout=45
           env:
             - name: HF_TOKEN
