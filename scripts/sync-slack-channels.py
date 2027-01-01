@@ -88,8 +88,10 @@ def discover_nightly_names() -> dict[str, str]:
     result = {}
     for path in sorted(mc.WORKFLOWS_DIR.glob(NIGHTLY_GLOB)):
         name = workflow_display_name(path)
-        if name is not None:
-            result[path.name] = name
+        if name is None:
+            # Dropping it here would hide it from the coverage check.
+            raise SystemExit(f"ERROR: {path.name} has no usable top-level 'name:'. Give the workflow a name.")
+        result[path.name] = name
     return result
 
 

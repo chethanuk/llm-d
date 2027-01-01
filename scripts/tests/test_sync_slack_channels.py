@@ -71,6 +71,17 @@ def test_workflow_display_name_none_when_github_has_no_name(tmp_path, content):
     assert sync.workflow_display_name(wf) is None
 
 
+@pytest.mark.parametrize("name_line", ['name: ""\n', ""], ids=["empty-name", "no-name"])
+def test_discovery_rejects_nightly_without_name(tmp_path, monkeypatch, name_line):
+    (tmp_path / "nightly-a.yaml").write_text("name: A\n" + _BODY, encoding="utf-8")
+    monkeypatch.setattr(sync.mc, "WORKFLOWS_DIR", tmp_path)
+    assert sync.discover_nightly_names() == {"nightly-a.yaml": "A"}
+
+    (tmp_path / "nightly-new.yaml").write_text(name_line + _BODY, encoding="utf-8")
+    with pytest.raises(SystemExit, match="nightly-new.yaml has no usable top-level 'name:'"):
+        sync.discover_nightly_names()
+
+
 def test_workflow_display_name_raises_on_malformed_yaml(tmp_path):
     wf = tmp_path / "wf.yaml"
     wf.write_text("name: [unterminated\n", encoding="utf-8")
