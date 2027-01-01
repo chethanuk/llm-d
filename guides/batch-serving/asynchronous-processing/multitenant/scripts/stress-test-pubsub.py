@@ -89,6 +89,7 @@ def send_background_load(igw_url, model_name, duration_sec=60, concurrency=6):
             req_count += f.result()
 
     print(f"[*] Background saturation load finished. Completed {req_count} completions.")
+    return req_count
 
 def publish_message(project_id, topic, team, model_name, seq_id, ttl=600):
     now = int(time.time())
@@ -172,9 +173,12 @@ def main():
             time.sleep(6)  # allow saturation to reach threshold
             pub_future = exec_main.submit(publish_traffic, args.project, args.model)
             published = pub_future.result()
-            bg_future.result()
+            completed = bg_future.result()
         if not published:
             sys.exit("[!] Publishing failed; see the errors above.")
+
+        if args.duration > 0 and not completed:
+            sys.exit("[!] No background gateway requests succeeded.")
 
         print("[*] Load complete. Allowing 15s for queues to settle...")
         time.sleep(15)

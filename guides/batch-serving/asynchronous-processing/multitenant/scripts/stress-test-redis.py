@@ -80,6 +80,7 @@ def send_background_load(igw_url, model_name, duration_sec=60, concurrency=6):
             req_count += f.result()
 
     print(f"[*] Background saturation load finished. Completed {req_count} completions.")
+    return req_count
 
 def publish_redis_queue(namespace, redis_deploy, queue_name, team, model_name, count, ttl=300):
     now = int(time.time())
@@ -114,8 +115,9 @@ def publish_redis_queue(namespace, redis_deploy, queue_name, team, model_name, c
 
         cmd = ["kubectl", "-n", namespace, "exec", "-i", redis_deploy, "--", "redis-cli", "ZADD", queue_name] + zadd_args
         res = subprocess.run(cmd, capture_output=True, text=True)
-        if res.returncode != 0:
-            print(f"[!] Error publishing to {queue_name}: {res.stderr.strip()}")
+        if res.returncode != 0 or res.stdout.strip() != str(chunk_end - chunk_start):
+            detail = res.stderr.strip() or res.stdout.strip() or "empty Redis response"
+            print(f"[!] Error publishing to {queue_name}: expected {chunk_end - chunk_start} additions, got {detail}")
             return False
 
     return True
@@ -193,9 +195,12 @@ def main():
             time.sleep(6)  # allow saturation to reach threshold
             pub_future = exec_main.submit(publish_traffic, args.namespace, args.redis_deploy, args.model)
             published = pub_future.result()
-            bg_future.result()
+            completed = bg_future.result()
         if not published:
             sys.exit("[!] Publishing failed; see the errors above.")
+
+        if args.duration > 0 and not completed:
+            sys.exit("[!] No background gateway requests succeeded.")
 
         print("[*] Load complete. Allowing 15s for queues to drain...")
         time.sleep(15)

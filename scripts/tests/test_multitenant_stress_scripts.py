@@ -36,7 +36,7 @@ def load(name):
 BATCH_FAILS = 'case "$*" in *team-batch*) exit 1 ;; esac'
 
 
-def redis_replies(del_reply):
+def redis_replies(del_reply, zadd_reply='shift 2; echo "$(($# / 2))"'):
     """Return replies for a drained benchmark, with a configurable DEL outcome."""
     return f"""
 while [ "$#" -gt 0 ] && [ "$1" != redis-cli ]; do shift; done
@@ -44,7 +44,7 @@ while [ "$#" -gt 0 ] && [ "$1" != redis-cli ]; do shift; done
 shift
 case "$1" in
     DEL) {del_reply} ;;
-    ZADD) shift 2; echo "$(($# / 2))" ;;
+    ZADD) {zadd_reply} ;;
     LLEN) echo 600 ;;
     ZCARD) echo 0 ;;
 esac
@@ -89,6 +89,25 @@ class MultitenantStressScriptsTest(unittest.TestCase):
                 status, output = run_main(name, argv, stub=redis_replies("echo 0"))
                 self.assertEqual(status, 0, output)
                 self.assertIn(claim, output)
+
+    def test_redis_publish_requires_every_member_to_be_added(self):
+        for (name, argv, claim), reply in itertools.product(
+            [STRESS[0], BENCHMARK], ["echo READONLY", "echo 1", "exit 1"]
+        ):
+            with self.subTest(script=name, reply=reply):
+                status, output = run_main(name, argv, redis_replies("echo 0", reply))
+                self.assertNotEqual(status, 0, output)
+                self.assertNotIn(claim, output)
+
+    def test_positive_duration_requires_a_successful_gateway_request(self):
+        with socket.socket() as blocked:
+            blocked.bind(("127.0.0.1", 0))
+            argv = ["--duration", "1", "--igw-port", str(blocked.getsockname()[1])]
+            for name, _, claim in STRESS:
+                with self.subTest(script=name):
+                    status, output = run_main(name, argv, redis_replies("echo 0"))
+                    self.assertNotEqual(status, 0, output)
+                    self.assertNotIn(claim, output)
 
     def test_benchmark_starts_after_clearing_results(self):
         name, _, _ = BENCHMARK
