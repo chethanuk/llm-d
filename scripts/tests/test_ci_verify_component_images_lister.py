@@ -65,15 +65,19 @@ def _run_step(tmp_path: Path, tree: str) -> subprocess.CompletedProcess[str]:
 
 
 @pytest.mark.parametrize(
-    "tree, passes",
+    "tree, passes, error",
     [
-        ("valid", True),
+        ("valid", True, ""),
         # The lister crashes on the malformed file; the step must not pass on an empty list.
-        ("broken", False),
-        ("empty", False),
+        ("broken", False, "yaml.parser.ParserError"),
+        ("empty", False, "::error::No component images listed"),
     ],
     ids=["valid-components", "malformed-kustomization", "no-images-listed"],
 )
-def test_verify_step_fails_without_image_list(tmp_path: Path, tree: str, passes: bool) -> None:
+def test_verify_step_fails_without_image_list(
+    tmp_path: Path, tree: str, passes: bool, error: str
+) -> None:
     result = _run_step(tmp_path, tree)
-    assert (result.returncode == 0) is passes, result.stdout + result.stderr
+    output = result.stdout + result.stderr
+    assert (result.returncode == 0) is passes, output
+    assert error in output, output
