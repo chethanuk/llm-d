@@ -62,12 +62,20 @@ def test_workflow_display_name_matches_github_actions(tmp_path, name_line, expec
         pytest.param("", id="empty-file"),
         pytest.param("- a\n- b\n", id="top-level-list"),
         pytest.param("name:\n" + _BODY, id="empty-name"),
+        pytest.param("name: [a]\n" + _BODY, id="list-name"),
     ],
 )
 def test_workflow_display_name_none_when_github_has_no_name(tmp_path, content):
     wf = tmp_path / "wf.yaml"
     wf.write_text(content, encoding="utf-8")
     assert sync.workflow_display_name(wf) is None
+
+
+def test_workflow_display_name_raises_on_malformed_yaml(tmp_path):
+    wf = tmp_path / "wf.yaml"
+    wf.write_text("name: [unterminated\n", encoding="utf-8")
+    with pytest.raises(yaml.YAMLError):
+        sync.workflow_display_name(wf)
 
 
 @pytest.mark.parametrize(
