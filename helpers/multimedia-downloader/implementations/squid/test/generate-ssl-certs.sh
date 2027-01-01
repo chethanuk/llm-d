@@ -61,25 +61,28 @@ echo "Certificate/key pair verified."
 # ---------------------------------------------------------------------------
 # Step 3: Create Kubernetes secrets
 # ---------------------------------------------------------------------------
-echo "Applying Kubernetes secret 'squid-ssl-certs' (cert + key)..."
+# Build both manifests and do both lookups before either apply, so a failure there
+# leaves the existing secrets as they were.
 SECRET=$(kubectl create secret generic squid-ssl-certs \
   --from-file=squid-ca-cert.pem="$CERT" \
   --from-file=squid-ca-key.pem="$KEY" \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
   --dry-run=client -o yaml)
-# Each marker tells deploy-and-test-squid.sh to delete this secret: it is new.
+PUBLIC_SECRET=$(kubectl create secret generic squid-ca-public-cert \
+  --from-file=squid-ca-cert.pem="$CERT" \
+  ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
+  --dry-run=client -o yaml)
 EXISTING=$(kubectl get secret squid-ssl-certs ${NS_ARGS[@]+"${NS_ARGS[@]}"} --ignore-not-found -o name)
+PUBLIC_EXISTING=$(kubectl get secret squid-ca-public-cert ${NS_ARGS[@]+"${NS_ARGS[@]}"} --ignore-not-found -o name)
+
+# Each marker tells deploy-and-test-squid.sh to delete this secret: it is new.
+echo "Applying Kubernetes secret 'squid-ssl-certs' (cert + key)..."
 [[ -n "$EXISTING" ]] || touch "$OUT_DIR/.created-squid-ssl-certs"
 echo "$SECRET" | kubectl apply -f -
 
 echo "Applying Kubernetes secret 'squid-ca-public-cert' (cert only)..."
-SECRET=$(kubectl create secret generic squid-ca-public-cert \
-  --from-file=squid-ca-cert.pem="$CERT" \
-  ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
-  --dry-run=client -o yaml)
-EXISTING=$(kubectl get secret squid-ca-public-cert ${NS_ARGS[@]+"${NS_ARGS[@]}"} --ignore-not-found -o name)
-[[ -n "$EXISTING" ]] || touch "$OUT_DIR/.created-squid-ca-public-cert"
-echo "$SECRET" | kubectl apply -f -
+[[ -n "$PUBLIC_EXISTING" ]] || touch "$OUT_DIR/.created-squid-ca-public-cert"
+echo "$PUBLIC_SECRET" | kubectl apply -f -
 
 echo ""
 echo "Done. Files written to '$OUT_DIR/'."

@@ -28,8 +28,8 @@ SECRETS = CA_SECRET | {"secret/squid-ca-public-cert"}
 HTTP_ALL = PROXY | {"pod/curl-test-pod"}
 SSL_ALL = PROXY | SECRETS | {"deployment.apps/curl-ssl-test"}
 
-# Logs each call and keeps the names of existing resources in $CLUSTER. The call
-# starting with $STOP_AT fails; with $STOP_HOW=partial it first creates one of its
+# Logs each call, keeps the names of existing resources in $CLUSTER and the
+# contents of each Secret in $CERTS. The call starting with $STOP_AT fails; with $STOP_HOW=partial it first creates one of its
 # resources, and with TERM it terminates the whole run the way a cancelled job does.
 STUB = """#!/bin/bash
 call="${0##*/} $*"
@@ -53,7 +53,9 @@ if [[ -n "$STOP_AT" && "$call" == "$STOP_AT"* ]]; then
 fi
 case "$call" in
     "kubectl create secret generic "*) echo "secret/$4" ;;
-    "kubectl apply "* | "kubectl run "*) create "${names[@]}" ;;
+    "kubectl apply "* | "kubectl run "*)
+        create "${names[@]}"
+        if [[ "${names[0]}" == secret/* ]]; then echo new > "$CERTS/${names[0]#secret/}"; fi ;;
     "kubectl delete "*)
         for n in "${names[@]}"; do
             left="$(grep -vxF -- "$n" "$CLUSTER")"
@@ -80,6 +82,7 @@ class Result(NamedTuple):
     deleted: set[str]  # what cleanup deletes, existing or not
     cluster: set[str]  # what exists after the run
     output: str
+    certs: dict[str, str]  # contents of each Secret after the run
 
 
 def _run(
@@ -105,6 +108,10 @@ def _run(
     deletes.write_text("")
     cluster.write_text("".join(f"{name}\n" for name in sorted(existing)))
     squid_log.write_text("")
+    certs = tmp_path / "certs"
+    certs.mkdir(exist_ok=True)
+    for name in existing & SECRETS:
+        (certs / name.removeprefix("secret/")).write_text("old\n")
     result = subprocess.run(
         ["/bin/bash", str(test_dir / "deploy-and-test-squid.sh"), *args],
         env={
@@ -114,6 +121,7 @@ def _run(
             "CALLS": str(calls),
             "DELETES": str(deletes),
             "CLUSTER": str(cluster),
+            "CERTS": str(certs),
             "STOP_AT": stop_at,
             "STOP_HOW": how,
             "SQUID_LOG": str(squid_log),
@@ -133,7 +141,12 @@ def _run(
         set(deletes.read_text().split()),
         set(cluster.read_text().split()),
         result.stdout,
+        {f"secret/{f.name}": f.read_text().strip() for f in certs.iterdir()},
     )
+
+
+def _old(existing: set[str]) -> dict[str, str]:
+    return dict.fromkeys(existing & SECRETS, "old")
 
 
 def _called(calls: list[str], prefix: str) -> bool:
@@ -151,6 +164,7 @@ def _called(calls: list[str], prefix: str) -> bool:
         (SSL_BUMP, "openssl req"),
         (SSL_BUMP, "openssl x509"),
         (SSL_BUMP, "kubectl create secret generic squid-ssl-certs"),
+        (SSL_BUMP, "kubectl create secret generic squid-ca-public-cert"),
     ],
     ids=[
         "http-context",
@@ -160,6 +174,7 @@ def _called(calls: list[str], prefix: str) -> bool:
         "ssl-cert",
         "ssl-verify",
         "ssl-manifest",
+        "ssl-public-manifest",
     ],
 )
 def test_nothing_deleted_when_stopped_before_first_apply(
@@ -182,7 +197,6 @@ def test_nothing_deleted_when_stopped_before_first_apply(
         ([], "kubectl rollout status", PROXY),
         ([], "kubectl run", HTTP_ALL),
         (SSL_BUMP, "kubectl apply -f -", CA_SECRET),
-        (SSL_BUMP, "kubectl create secret generic squid-ca-public-cert", CA_SECRET),
         (SSL_BUMP, "kubectl apply -k", OVERLAY | SECRETS),
         (SSL_BUMP, "kubectl rollout status", PROXY | SECRETS),
         (SSL_BUMP, "kubectl exec", SSL_ALL),
@@ -193,7 +207,6 @@ def test_nothing_deleted_when_stopped_before_first_apply(
         "http-rollout",
         "http-client",
         "ssl-first-secret",
-        "ssl-second-secret",
         "ssl-apply",
         "ssl-rollout",
         "ssl-request",
@@ -273,9 +286,10 @@ def test_ssl_run_refuses_a_proxy_without_the_ca_secret(tmp_path: Path, existing:
 
     assert run.code != 0
     assert "--skip-cleanup" in run.output
-    assert not _called(run.calls, "kubectl apply -k")
-    assert run.deleted == SECRETS - existing
+    assert not _called(run.calls, "kubectl apply")
+    assert run.deleted == set()
     assert run.cluster == existing
+    assert run.certs == _old(existing)
     assert not run.key_left
 
 
@@ -294,9 +308,10 @@ def test_skip_cleanup_allows_ssl_over_an_http_proxy(tmp_path: Path) -> None:
         ([], "kubectl get configmap/", 0),
         ([], "kubectl get service/", 1),
         (SSL_BUMP, "kubectl get secret squid-ssl-certs", 0),
-        (SSL_BUMP, "kubectl get secret squid-ca-public-cert", 1),
+        (SSL_BUMP, "kubectl get secret squid-ca-public-cert", 0),
+        (SSL_BUMP, "kubectl create secret generic squid-ca-public-cert", 0),
     ],
-    ids=["overlay", "service", "first-secret", "second-secret"],
+    ids=["overlay", "service", "first-secret", "second-secret", "second-manifest"],
 )
 def test_failed_lookup_stops_before_the_apply(
     tmp_path: Path, args: list[str], lookup: str, applies_before: int
@@ -309,6 +324,7 @@ def test_failed_lookup_stops_before_the_apply(
     assert sum(c.startswith("kubectl apply") for c in run.calls) == applies_before
     assert run.deleted == set()
     assert run.cluster == existing
+    assert run.certs == _old(existing)
 
 
 @pytest.mark.parametrize(

@@ -151,17 +151,6 @@ track_new() {
 
 deploy_squid() {
     section "Deploying squid (mode: ${MODE}, overlay: ${PLATFORM})"
-    # Cleanup would delete a new CA Secret that a pre-existing proxy cannot restart without.
-    if [[ ${SKIP_CLEANUP} == false && -f "${CERT_DIR}/.created-squid-ssl-certs" ]]; then
-        local deployment
-        deployment="$(kubectl get deployment.apps/multimedia-downloader --ignore-not-found -o name)"
-        if [[ -n "${deployment}" ]]; then
-            error "deployment/multimedia-downloader already exists and the Secret squid-ssl-certs does not."
-            echo "  Cleanup would delete the new Secret, leaving the proxy unable to restart."
-            echo "  Rerun with --skip-cleanup to keep the Secret, or delete the deployment first."
-            exit 1
-        fi
-    fi
     track_new configmap/squid-multimedia-downloader-config deployment.apps/multimedia-downloader
     kubectl apply -k "${KUSTOMIZE_DIR}"
     if [[ "${MODE}" == "ssl-bump" ]]; then
@@ -231,6 +220,20 @@ run_http_test() {
 }
 
 run_ssl_bump_test() {
+    # Cleanup would delete a new CA Secret that a pre-existing proxy cannot restart without.
+    # Checked before generate-ssl-certs.sh, which overwrites the Secrets.
+    if [[ ${SKIP_CLEANUP} == false ]]; then
+        local deployment secret
+        deployment="$(kubectl get deployment.apps/multimedia-downloader --ignore-not-found -o name)"
+        secret="$(kubectl get secret squid-ssl-certs --ignore-not-found -o name)"
+        if [[ -n "${deployment}" && -z "${secret}" ]]; then
+            error "deployment/multimedia-downloader already exists and the Secret squid-ssl-certs does not."
+            echo "  Cleanup would delete the new Secret, leaving the proxy unable to restart."
+            echo "  Rerun with --skip-cleanup to keep the Secret, or delete the deployment first."
+            exit 1
+        fi
+    fi
+
     section "Generating SSL certificates"
     # A new directory, so cleanup cannot read the marker of another run.
     CERT_DIR="$(mktemp -d)"
