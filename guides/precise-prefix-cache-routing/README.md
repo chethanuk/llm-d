@@ -54,7 +54,7 @@ The TPU7x overlay runs DP=2 × TP=4 so per-rank KV events are exercised with a s
 
 > [!NOTE]
 > The router runs as a **single replica**: the `token-load-scorer`'s in-flight token accounting is local to each router process, so two active-active replicas would each see only half the per-endpoint load and mis-gate the affinity filter. The precise KV index is not HA-safe either: on a warm fleet, a
-> replica that starts later than the others misses every prefix cached before its replay window and everything built on those, until they are evicted (see [Index recovery](#index-recovery)). Active-active HA (`--set router.epp.replicas=2`) therefore needs both shared in-flight state and a complete
+> replica that starts later than the others misses every prefix cached before its replay window and everything built on those, until they are evicted (see [Index recovery](#index-recovery)). Active-active HA (`--set router.epp.replicas=2 --set router.epp.haMode=all-active`) therefore needs both shared in-flight state and a complete
 > index at start, which today means the experimental [snapshot option](#optional-configuration).
 
 ### Supported APIs
@@ -270,6 +270,8 @@ The pool runs 2 pods of 4 render workers each (`--renderer-num-workers=4`), spre
 ### 3. Deploy the Model Server
 
 For model sources, caching, and startup optimization, see the [Model Loading and Startup Acceleration operations guide](../../docs/operations/startup/model-loading-and-startup.md).
+
+To enable vLLM distributed tracing, use the opt-in overlays described in [Trace Requests](../../docs/operations/observability/tracing.md#vllm-deployment-overlays).
 
 **Upgrading a CPU vLLM install that served `Llama-3.2-3B-Instruct`:** the CPU vLLM overlay's `llm-d.ai/model` label is part of the Deployment's immutable selector, so `kubectl apply` fails with `field is immutable`. Delete the old Deployment first with `kubectl delete deployment -n ${NAMESPACE} precise-prefix-cache-routing-cpu-vllm-decode`.
 
@@ -626,6 +628,7 @@ kubectl delete -n ${NAMESPACE} -k ${REPO_ROOT}/guides/${GUIDE_NAME}/modelserver/
 ```bash
 helm uninstall ${GUIDE_NAME} -n ${NAMESPACE}
 
+# only when MONITORING=true:
 kubectl delete -n ${NAMESPACE} -k ${REPO_ROOT}/guides/recipes/modelserver/components/monitoring --ignore-not-found=true
 
 kubectl delete clusterrolebinding ${GUIDE_NAME}-metrics-reader --ignore-not-found=true
