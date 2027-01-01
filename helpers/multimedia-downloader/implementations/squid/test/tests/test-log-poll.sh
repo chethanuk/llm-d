@@ -38,7 +38,14 @@ case "$1" in
     [[ "${2:-}" == current-context ]] && echo stub-context
     exit 0
     ;;
-  get) printf 'multimedia-downloader-abc '; exit 0 ;;
+  get)
+    printf 'multimedia-downloader-abc '
+    # Without the Running filter, a pod that is not running is returned too.
+    if [[ "$STUB_SCENARIO" == two-running-pods || " $* " != *" --field-selector=status.phase=Running "* ]]; then
+      printf 'multimedia-downloader-def '
+    fi
+    exit 0
+    ;;
   exec)
     echo $(( $(cat "$requests_file" 2>/dev/null || echo 0) + 1 )) > "$requests_file"
     echo 0 > "$polls_file"
@@ -86,6 +93,7 @@ cases=(
   "other-url-hit-only|nonzero|No new squid log entry|2"
   "miss-twice|nonzero|Expected 'TCP_.*HIT' in squid log but got|2"
   "stale-miss-never-relogged|nonzero|No new squid log entry|1"
+  "two-running-pods|nonzero|Could not read the squid log before requesting|0"
   "logs-read-fails|nonzero|Could not read the squid log before requesting|0"
   "logs-fail-after-request|nonzero|Could not read the squid log after requesting|1"
 )
