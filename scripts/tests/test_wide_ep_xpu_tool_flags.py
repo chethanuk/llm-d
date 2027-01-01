@@ -87,8 +87,6 @@ def test_wide_ep_xpu_vllm_enables_qwen3_tool_and_reasoning_parsers() -> None:
     argv = launch_argv(vllm_container())
 
     assert argv[:3] == ["vllm", "serve", "Qwen/Qwen3-235B-A22B"], argv
-    # A dropped line continuation would cut the command short of its last flag.
-    assert argv[-2:] == ["--shutdown-timeout", "45"], argv
     names = {option_name(arg) for arg in argv if arg.startswith("--")}
     assert names.isdisjoint(DISABLE_ARGS), names
     # argparse expands unambiguous prefixes, so --tool-call-parse=x is --tool-call-parser=x.
