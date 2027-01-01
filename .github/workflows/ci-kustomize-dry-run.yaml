@@ -32,6 +32,7 @@ jobs:
               - '.github/scripts/**'
               - 'guides/**'
               - 'helpers/client-setup/**'
+              - 'helpers/multimedia-downloader/implementations/squid/test/**'
 
   dry-run:
     needs: check-changes
@@ -53,6 +54,9 @@ jobs:
 
       - name: Test observability install with an existing operator
         run: guides/recipes/observability/tests/test-existing-operator.sh
+
+      - name: Test squid access log polling
+        run: helpers/multimedia-downloader/implementations/squid/test/tests/test-log-poll.sh
 
       - name: Install client dependencies
         run: helpers/client-setup/install-deps.sh
