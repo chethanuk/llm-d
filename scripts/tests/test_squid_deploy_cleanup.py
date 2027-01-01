@@ -13,17 +13,17 @@ import pytest
 SQUID = Path(__file__).resolve().parents[2] / "helpers/multimedia-downloader/implementations/squid"
 SCRIPT = SQUID / "test/deploy-and-test-squid.sh"
 
-# Logs each call and fails the one starting with $FAIL. The squid log reports a
-# miss for the first request and a hit for the second.
+# Logs each call and fails the one starting with $FAIL. The squid log has one
+# line per request, in Squid's field order: a miss, then hits.
 FAKE_KUBECTL = """#!/usr/bin/env bash
 echo "$*" >> "$CALLS"
 if [[ -n "$FAIL" && "$*" == "$FAIL"* ]]; then exit 1; fi
 case "$1" in
   get) echo squid-pod ;;
   logs)
-    result=TCP_MISS
-    (( $(grep -c '^exec' "$CALLS") > 1 )) && result=TCP_HIT
-    echo "$result/200 GET http://images.cocodataset.org/val2017/000000039769.jpg" ;;
+    for result in $(grep '^exec' "$CALLS" | sed '1s/.*/TCP_MISS/; 2,$s/.*/TCP_HIT/'); do
+      echo "0 1 10.0.0.1 $result/200 1 GET http://images.cocodataset.org/val2017/000000039769.jpg"
+    done ;;
 esac
 """
 
@@ -56,13 +56,14 @@ def test_nothing_is_deleted_when_context_setup_fails(tmp_path, args, fail):
     result, calls = run(tmp_path, args, fail)
 
     assert result.returncode != 0
-    assert [c for c in calls if c.startswith("delete")] == []
+    assert [c for c in calls if "delete" in c.split()] == []
 
 
-def test_a_finished_run_deletes_its_resources(tmp_path):
-    result, calls = run(tmp_path, ["--context", "dev"])
+@pytest.mark.parametrize(("fail", "returncode"), [("", 0), ("apply", 1)], ids=["finished", "failed-apply"])
+def test_a_run_past_context_setup_deletes_its_resources(tmp_path, fail, returncode):
+    result, calls = run(tmp_path, ["--context", "dev"], fail)
 
-    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.returncode == returncode, result.stdout + result.stderr
     assert calls[-3:] == [
         "delete pod/curl-test-pod --ignore-not-found --wait=false",
         f"delete -f {SQUID}/test/../../../service.yaml --ignore-not-found",
