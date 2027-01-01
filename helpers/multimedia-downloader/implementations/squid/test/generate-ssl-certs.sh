@@ -67,8 +67,9 @@ SECRET=$(kubectl create secret generic squid-ssl-certs \
   --from-file=squid-ca-key.pem="$KEY" \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
   --dry-run=client -o yaml)
-# Each marker tells deploy-and-test-squid.sh that this secret may need cleanup.
-touch "$OUT_DIR/.apply-started-squid-ssl-certs"
+# Each marker tells deploy-and-test-squid.sh to delete this secret: it is new.
+EXISTING=$(kubectl get secret squid-ssl-certs ${NS_ARGS[@]+"${NS_ARGS[@]}"} --ignore-not-found -o name)
+[[ -n "$EXISTING" ]] || touch "$OUT_DIR/.created-squid-ssl-certs"
 echo "$SECRET" | kubectl apply -f -
 
 echo "Applying Kubernetes secret 'squid-ca-public-cert' (cert only)..."
@@ -76,7 +77,8 @@ SECRET=$(kubectl create secret generic squid-ca-public-cert \
   --from-file=squid-ca-cert.pem="$CERT" \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
   --dry-run=client -o yaml)
-touch "$OUT_DIR/.apply-started-squid-ca-public-cert"
+EXISTING=$(kubectl get secret squid-ca-public-cert ${NS_ARGS[@]+"${NS_ARGS[@]}"} --ignore-not-found -o name)
+[[ -n "$EXISTING" ]] || touch "$OUT_DIR/.created-squid-ca-public-cert"
 echo "$SECRET" | kubectl apply -f -
 
 echo ""
