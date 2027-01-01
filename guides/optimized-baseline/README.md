@@ -545,7 +545,7 @@ kubectl run systemone-test --rm -i --restart=Never \
   --namespace="${NAMESPACE}" \
   --env="IP=${IP}" \
   --env="MODEL=${MODEL}" \
-  -- /bin/sh -c 'curl -sS -w "\nHTTP %{http_code}\n" -X POST "http://${IP}/v1/systemone" \
+  -- /bin/sh -c 'curl -sSf -w "\nHTTP %{http_code}\n" -X POST "http://${IP}/v1/systemone" \
     -H "Content-Type: application/json" \
     -d "{\"model\": \"${MODEL}\", \"state\": \"My card was charged twice for one order.\",
       \"questions\": {\"team\": {\"type\": \"choice\", \"instructions\": \"Which team should handle this ticket?\",
