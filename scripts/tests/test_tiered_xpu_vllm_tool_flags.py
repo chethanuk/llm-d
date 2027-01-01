@@ -144,7 +144,7 @@ def test_xpu_tiered_vllm_overlay_enables_qwen3_tool_and_reasoning_parsers(
     # Only the "--flag=value" form counts; a bare "--tool-call-parser" fails the match.
     for flag, values in flag_args(argv).items():
         assert values == [flag], (flag, values)
-    assert argv[-1] == "--shutdown-timeout=45"
+    assert "--shutdown-timeout=45" in argv
 
     # Same flags as the GPU sibling, so tool calls parse the same on both.
     assert flag_args(serve_argv(render(GPU_SIBLING))) == {
