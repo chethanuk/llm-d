@@ -48,7 +48,8 @@ def serve_tokens(argv: list[str]) -> list[str]:
 
 
 def flag_values(tokens: list[str], flag: str) -> list[str]:
-    return [tokens[i + 1] for i, t in enumerate(tokens[:-1]) if t == flag]
+    # A flag left without a value counts too: vllm serve rejects it.
+    return [tokens[i + 1] if i + 1 < len(tokens) else "" for i, t in enumerate(tokens) if t == flag]
 
 
 @pytest.mark.parametrize("overlay", OVERLAYS, ids=["root", "base", "rdma"])
