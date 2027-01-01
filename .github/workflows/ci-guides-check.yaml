@@ -38,6 +38,8 @@ jobs:
             guides:
               - '.github/workflows/ci-guides-check.yaml'
               - '.github/scripts/e2e/async-multitenant/**'
+              - '.github/workflows/ci-verify-component-images.yaml'
+              - '.github/scripts/list-component-images.py'
               - 'guides/**'
               - 'scripts/assigned-issue-reminder.py'
               - 'scripts/check-aws-image-versions.py'
