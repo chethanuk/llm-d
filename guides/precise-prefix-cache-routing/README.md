@@ -61,12 +61,12 @@ The TPU7x overlay runs DP=2 × TP=4 so per-rank KV events are exercised with a s
 
 Precise routing needs the router's token IDs to match the model server's exactly, so the router tokenizes each request with the render endpoint vLLM provides for that API. The tokenizer pool serves these endpoints on the model server's vLLM release:
 
-| API | Router render call | Pool on vLLM 0.30 or later (NVIDIA, AMD, Intel, TPU v5p, CPU; SGLang) | Pool on vLLM 0.29 (TPU v6e, TPU7x) |
-| --- | --- | --- | --- |
-| `/v1/completions` | `/v1/completions/render` | ✅ native | ✅ native |
-| `/v1/chat/completions` | `/v1/chat/completions/render` | ✅ native | ✅ native |
-| `/v1/messages` (Anthropic) | `/v1/messages/render` | ✅ native | ✅ native |
-| `/v1/responses` | `/v1/responses/render` | 🟡 native, preview | ⚠️ legacy fallback |
+| API | Router render call | Tokenizer pool |
+| --- | --- | --- |
+| `/v1/completions` | `/v1/completions/render` | ✅ native |
+| `/v1/chat/completions` | `/v1/chat/completions/render` | ✅ native |
+| `/v1/messages` (Anthropic) | `/v1/messages/render` | ✅ native |
+| `/v1/responses` | `/v1/responses/render` | 🟡 native, preview |
 
 The `token-producer` picks the render path with `vllm.messagesRenderMode` and `vllm.responsesRenderMode` in [`router/precise-prefix-cache-routing.values.yaml`](router/precise-prefix-cache-routing.values.yaml):
 
@@ -74,7 +74,7 @@ The `token-producer` picks the render path with `vllm.messagesRenderMode` and `v
 - `native`: always use the native endpoint, with no fallback; rendering fails if the render endpoint lacks it.
 - `legacy`: translate the request into a chat-completions render call. This path is deprecated and does not guarantee token parity, so some precise matches are lost.
 
-Responses support is a preview: vLLM renders it natively, but the router's token-parity coverage for Responses requests is still in progress. On the TPU v6e and TPU7x pools (vLLM 0.29, no `/v1/responses/render`), `auto` falls back to `legacy` and the router logs a deprecation message. vLLM 0.30 and later serve both APIs and their render endpoints, which the Messages and Responses requests in [Verification](#3-send-test-requests) exercise; with SGLang, whether those APIs are served depends on the SGLang server.
+Responses support is a preview: vLLM renders it natively, but the router's token-parity coverage for Responses requests is still in progress. vLLM 0.30 and later serve both APIs and their render endpoints, which the Messages and Responses requests in [Verification](#3-send-test-requests) exercise; with SGLang, whether those APIs are served depends on the SGLang server.
 
 ## Prerequisites
 
@@ -592,7 +592,7 @@ endpoint and the KV-index lookups (`index_lookup` and related spans). Spans for 
 
 This section collects what an operator needs to run this guide beyond a demo. The settings it refers to are explained in the sections above.
 
-- **Supported path.** vLLM 0.30 on NVIDIA GPU is the reference: it is validated nightly. Every vLLM overlay enables index recovery through replay; SGLang does not. AMD GPU and Intel XPU are validated nightly. The TPU v5p nightly uses the vLLM 0.34 image. See [Supported Accelerators and Model Servers](#supported-accelerators-and-model-servers) and [Supported APIs](#supported-apis).
+- **Supported path.** vLLM 0.34 on NVIDIA GPU is the reference: it is validated nightly. Every vLLM overlay enables index recovery through replay; SGLang does not. AMD GPU and Intel XPU are validated nightly. The TPU v5p nightly uses the vLLM 0.34 image. See [Supported Accelerators and Model Servers](#supported-accelerators-and-model-servers) and [Supported APIs](#supported-apis).
 - **Router replicas.** Run one router replica (see the note under [Supported Accelerators and Model Servers](#supported-accelerators-and-model-servers)). A router restart therefore routes from a partial index until replay completes and, on a warm fleet, until prefixes stored before the replay window are evicted and stored again (see [Index recovery](#index-recovery)).
 - **Metrics to watch.** Alert when a pod's `llm_d_epp_kv_cache_events_messages_received_total` rate is zero while it serves traffic (this catches a pod that is up but publishes on the wrong port or topic, which `active_subscribers` does not, since it counts subscribers that are still retrying), when `llm_d_epp_kv_cache_events_zmq_errors_total` rises for a pod, and when `llm_d_epp_kv_cache_events_pool_queue_depth` keeps growing.
   `active_subscribers` is not a health check: the router creates exactly one subscriber per pod `podLabelSelector` matches, so it equals that count by construction and a wrong selector still passes. Instead, compare it with the number of pods that run with `--kv-events-config`.
