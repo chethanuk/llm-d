@@ -46,7 +46,9 @@ def launch_argv(container: dict) -> list[str]:
         ["bash", "-n"], input=script, capture_output=True, text=True, check=False, timeout=60
     )
     assert syntax.returncode == 0, syntax.stderr
-    lines = [line.strip() for line in script.replace("\\\n", "").splitlines()]
+    lines = [line.strip() for line in script.replace("\\\n", "").splitlines() if line.strip()]
+    # A lost "\\" would leave the remaining flags on lines of their own.
+    assert lines[-1].startswith("exec "), lines[-1]
     lexer = shlex.shlex(
         next(line for line in lines if line.startswith("exec ")), posix=True, punctuation_chars=True
     )
@@ -131,14 +133,13 @@ def test_xpu_sglang_pd_overlay_enables_qwen3_tool_and_reasoning_parsers(overlay:
         assert argv[:4] == ["exec", "python3", "-m", "sglang.launch_server"], (role, argv)
         models = [arg for arg in argv if arg.split("=", 1)[0] in {"--model", "--model-path"}]
         assert models == ["--model-path=Qwen/Qwen3-0.6B"], (role, models)
-        assert argv[-1] == "--enable-metrics", (role, argv)
         assert all(arg.split("=", 1)[0] != "--enable-auto-tool-choice" for arg in argv), (
             role,
             argv,
         )
-        # --enable-metrics ends both scripts, so a lost continuation fails above.
         for expected in (
             *SGLANG_ARGS,
+            "--enable-metrics",
             f"--disaggregation-mode={role}",
             "--disaggregation-transfer-backend=nixl",
         ):
