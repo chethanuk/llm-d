@@ -145,12 +145,23 @@ track_new() {
     local existing resource
     existing="$(kubectl get "$@" --ignore-not-found -o name)"
     for resource in "$@"; do
-        grep -qxF "${resource}" <<<"${existing}" || CREATED+=("${resource}")
+        [[ $'\n'"${existing}"$'\n' == *$'\n'"${resource}"$'\n'* ]] || CREATED+=("${resource}")
     done
 }
 
 deploy_squid() {
     section "Deploying squid (mode: ${MODE}, overlay: ${PLATFORM})"
+    # Cleanup would delete a new CA Secret that a pre-existing proxy cannot restart without.
+    if [[ ${SKIP_CLEANUP} == false && -f "${CERT_DIR}/.created-squid-ssl-certs" ]]; then
+        local deployment
+        deployment="$(kubectl get deployment.apps/multimedia-downloader --ignore-not-found -o name)"
+        if [[ -n "${deployment}" ]]; then
+            error "deployment/multimedia-downloader already exists and the Secret squid-ssl-certs does not."
+            echo "  Cleanup would delete the new Secret, leaving the proxy unable to restart."
+            echo "  Rerun with --skip-cleanup to keep the Secret, or delete the deployment first."
+            exit 1
+        fi
+    fi
     track_new configmap/squid-multimedia-downloader-config deployment.apps/multimedia-downloader
     kubectl apply -k "${KUSTOMIZE_DIR}"
     if [[ "${MODE}" == "ssl-bump" ]]; then

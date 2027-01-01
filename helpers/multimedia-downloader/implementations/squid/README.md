@@ -37,7 +37,7 @@ Run the HTTP test and keep the proxy deployed:
 ./helpers/multimedia-downloader/implementations/squid/test/deploy-and-test-squid.sh --platform ${PLATFORM} --skip-cleanup
 ```
 
-Drop `--skip-cleanup` to tear everything down at the end of the run.
+Drop `--skip-cleanup` to delete what the run created. Resources that existed before the run stay, except the test client, which each run replaces and then deletes.
 
 ### Understanding Log Results
 
@@ -85,7 +85,7 @@ Make the pushed image accessible from your cluster, then proceed to step 3.
 
 **Step 3: deploy and test**
 
-This keeps the proxy, its CA secrets and the test client deployed so clients can be pointed at it; drop `--skip-cleanup` to tear everything down at the end of the run.
+This keeps the proxy, its CA secrets and the test client deployed so clients can be pointed at it; drop `--skip-cleanup` to delete what the run created. Resources that existed before the run stay, except the test client, which each run replaces and then deletes. Over a proxy deployment without the `squid-ssl-certs` Secret, such as an HTTP proxy, the script stops unless `--skip-cleanup` is given.
 
 ```bash
 ./helpers/multimedia-downloader/implementations/squid/test/deploy-and-test-squid.sh --mode ssl-bump --platform ${PLATFORM} --skip-cleanup

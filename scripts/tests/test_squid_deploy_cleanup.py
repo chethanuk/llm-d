@@ -79,6 +79,7 @@ class Result(NamedTuple):
     key_left: bool  # whether the CA key is left
     deleted: set[str]  # what cleanup deletes, existing or not
     cluster: set[str]  # what exists after the run
+    output: str
 
 
 def _run(
@@ -131,6 +132,7 @@ def _run(
         key_left,
         set(deletes.read_text().split()),
         set(cluster.read_text().split()),
+        result.stdout,
     )
 
 
@@ -243,6 +245,47 @@ def test_failed_deploy_keeps_what_existed(
     assert _called(run.calls, stop_at)
     assert run.deleted == deletes
     assert run.cluster == existing
+
+
+@pytest.mark.parametrize("stop_at", ["kubectl apply -k", "kubectl rollout status"])
+def test_failed_match_does_not_count_as_absent(tmp_path: Path, stop_at: str) -> None:
+    # grep fails for the script's lookups and works for the stub's, which pass "--".
+    grep = tmp_path / "bin" / "grep"
+    grep.parent.mkdir()
+    grep.write_text('#!/bin/bash\n[[ "$1" == -qxF && "$2" != -- ]] && exit 2\nexec /usr/bin/grep "$@"\n')
+    grep.chmod(0o755)
+
+    run = _run(tmp_path, [], stop_at, existing=PROXY)
+
+    assert run.code != 0
+    assert _called(run.calls, stop_at)
+    assert run.deleted == set()
+    assert run.cluster == PROXY
+
+
+@pytest.mark.parametrize(
+    "existing",
+    [PROXY, DEPLOYMENT | (SECRETS - CA_SECRET)],
+    ids=["http-proxy", "public-secret-only"],
+)
+def test_ssl_run_refuses_a_proxy_without_the_ca_secret(tmp_path: Path, existing: set[str]) -> None:
+    run = _run(tmp_path, SSL_BUMP, existing=existing)
+
+    assert run.code != 0
+    assert "--skip-cleanup" in run.output
+    assert not _called(run.calls, "kubectl apply -k")
+    assert run.deleted == SECRETS - existing
+    assert run.cluster == existing
+    assert not run.key_left
+
+
+def test_skip_cleanup_allows_ssl_over_an_http_proxy(tmp_path: Path) -> None:
+    run = _run(tmp_path, [*SSL_BUMP, "--skip-cleanup"], existing=PROXY)
+
+    assert run.code == 0
+    assert run.deleted == set()
+    assert run.cluster == SSL_ALL
+    assert run.key_left
 
 
 @pytest.mark.parametrize(
