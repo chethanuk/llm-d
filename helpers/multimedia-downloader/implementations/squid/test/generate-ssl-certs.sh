@@ -67,15 +67,17 @@ SECRET=$(kubectl create secret generic squid-ssl-certs \
   --from-file=squid-ca-key.pem="$KEY" \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
   --dry-run=client -o yaml)
-# Tells deploy-and-test-squid.sh that there may be secrets to clean up.
-touch "$OUT_DIR/.apply-started"
+# Each marker tells deploy-and-test-squid.sh that this secret may need cleanup.
+touch "$OUT_DIR/.apply-started-squid-ssl-certs"
 echo "$SECRET" | kubectl apply -f -
 
 echo "Applying Kubernetes secret 'squid-ca-public-cert' (cert only)..."
-kubectl create secret generic squid-ca-public-cert \
+SECRET=$(kubectl create secret generic squid-ca-public-cert \
   --from-file=squid-ca-cert.pem="$CERT" \
   ${NS_ARGS[@]+"${NS_ARGS[@]}"} \
-  --dry-run=client -o yaml | kubectl apply -f -
+  --dry-run=client -o yaml)
+touch "$OUT_DIR/.apply-started-squid-ca-public-cert"
+echo "$SECRET" | kubectl apply -f -
 
 echo ""
 echo "Done. Files written to '$OUT_DIR/'."

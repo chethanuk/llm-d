@@ -17,16 +17,17 @@ import pytest
 SQUID = Path(__file__).resolve().parents[2] / "helpers/multimedia-downloader/implementations/squid"
 SSL_BUMP = ["--mode", "ssl-bump", "--registry", "registry.example"]
 
-# What cleanup has to delete. The script also deletes the test client before
-# creating it, with --wait=true.
-PROXY = ["kubectl delete -k", "kubectl delete -f"]
-SECRETS = ["kubectl delete secret squid-ssl-certs squid-ca-public-cert"]
-HTTP_ALL = [*PROXY, "kubectl delete pod/curl-test-pod --ignore-not-found --wait=false"]
-SSL_ALL = [
-    *PROXY,
-    *SECRETS,
-    "kubectl delete deployment/curl-ssl-test --ignore-not-found --wait=false",
-]
+# What cleanup deletes, as prefixes of the calls. The script also deletes the test
+# client before creating it, with --wait=true.
+OVERLAY = "kubectl delete -k"
+SERVICE = "kubectl delete -f"
+PROXY = [OVERLAY, SERVICE]
+CA_SECRET = "kubectl delete secret squid-ssl-certs --ignore-not-found"
+SECRETS = "kubectl delete secret squid-ssl-certs squid-ca-public-cert --ignore-not-found"
+HTTP_CLIENT = "kubectl delete pod/curl-test-pod --ignore-not-found --wait=false"
+SSL_CLIENT = "kubectl delete deployment/curl-ssl-test --ignore-not-found --wait=false"
+HTTP_ALL = [*PROXY, HTTP_CLIENT]
+SSL_ALL = [*PROXY, SECRETS, SSL_CLIENT]
 
 # Logs each call. The call starting with $STOP_AT fails, or with $STOP_HOW=TERM
 # terminates the whole run the way a cancelled job does.
@@ -56,7 +57,8 @@ def _run(tmp_path: Path, args: list[str], stop_at: str = "", how: str = "fail"):
     test_dir = shutil.copytree(SQUID / "test", tmp_path / "test", ignore=ignore, dirs_exist_ok=True)
     other_run = test_dir / "squid-ssl-certs"
     other_run.mkdir(exist_ok=True)
-    (other_run / ".apply-started").touch()
+    for secret in ("squid-ssl-certs", "squid-ca-public-cert"):
+        (other_run / f".apply-started-{secret}").touch()
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     for name in ("kubectl", "openssl"):
@@ -91,6 +93,13 @@ def _run(tmp_path: Path, args: list[str], stop_at: str = "", how: str = "fail"):
 def _made(calls: list[str], prefixes: list[str]) -> list[str]:
     """The prefixes that at least one call starts with."""
     return [p for p in prefixes if any(c.startswith(p) for c in calls)]
+
+
+def _assert_cleanup(calls: list[str], deletes: list[str]) -> None:
+    """Cleanup made these delete calls and no others."""
+    made = [c for c in calls if c.startswith("kubectl delete") and "--wait=true" not in c]
+    assert _made(made, deletes) == deletes, made
+    assert len(made) == len(deletes), made
 
 
 @pytest.mark.parametrize("how", ["fail", "TERM"])
@@ -130,18 +139,24 @@ def test_nothing_deleted_when_stopped_before_first_apply(
 @pytest.mark.parametrize(
     ("args", "stop_at", "deletes"),
     [
-        ([], "kubectl apply -k", PROXY),
+        ([], "kubectl apply -k", [OVERLAY]),
+        ([], "kubectl apply -f", PROXY),
         ([], "kubectl rollout status", PROXY),
-        (SSL_BUMP, "kubectl apply -f -", SECRETS),
-        (SSL_BUMP, "kubectl create secret generic squid-ca-public-cert", SECRETS),
-        (SSL_BUMP, "kubectl rollout status", PROXY + SECRETS),
+        ([], "kubectl run", HTTP_ALL),
+        (SSL_BUMP, "kubectl apply -f -", [CA_SECRET]),
+        (SSL_BUMP, "kubectl create secret generic squid-ca-public-cert", [CA_SECRET]),
+        (SSL_BUMP, "kubectl apply -k", [OVERLAY, SECRETS]),
+        (SSL_BUMP, "kubectl rollout status", [*PROXY, SECRETS]),
         (SSL_BUMP, "kubectl exec", SSL_ALL),
     ],
     ids=[
         "http-apply",
+        "http-service",
         "http-rollout",
+        "http-client",
         "ssl-first-secret",
         "ssl-second-secret",
+        "ssl-apply",
         "ssl-rollout",
         "ssl-request",
     ],
@@ -153,8 +168,7 @@ def test_partial_deploy_is_deleted(
 
     assert code != 0
     assert _made(calls, [stop_at])
-    assert _made(calls, PROXY + SECRETS) == [d for d in PROXY + SECRETS if d in deletes]
-    assert _made(calls, deletes) == deletes
+    _assert_cleanup(calls, deletes)
     assert not key_left
 
 
@@ -168,7 +182,7 @@ def test_successful_run_cleans_up_unless_told_not_to(
     code, calls, key_left = _run(tmp_path, args + ["--skip-cleanup"] * skip_cleanup)
 
     assert code == 0
-    assert _made(calls, deletes) == ([] if skip_cleanup else deletes)
+    _assert_cleanup(calls, [] if skip_cleanup else deletes)
     assert key_left is (skip_cleanup and args == SSL_BUMP)
 
 
