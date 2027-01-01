@@ -110,7 +110,6 @@ cleanup() {
         fi
         rm -rf "${CERT_DIR}"
     fi
-    echo "  Deleted what this run applied."
 }
 
 build_and_push_image() {

@@ -53,18 +53,19 @@ esac
 def _run(tmp_path: Path, args: list[str], stop_at: str = "", how: str = "fail"):
     """Run a copy of the script; return (exit code, calls, whether the CA key is left)."""
     ignore = shutil.ignore_patterns("squid-ssl-certs")
-    test_dir = shutil.copytree(SQUID / "test", tmp_path / "test", ignore=ignore)
+    test_dir = shutil.copytree(SQUID / "test", tmp_path / "test", ignore=ignore, dirs_exist_ok=True)
     other_run = test_dir / "squid-ssl-certs"
-    other_run.mkdir()
+    other_run.mkdir(exist_ok=True)
     (other_run / ".apply-started").touch()
     bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
+    bin_dir.mkdir(exist_ok=True)
     for name in ("kubectl", "openssl"):
         (bin_dir / name).write_text(STUB)
         (bin_dir / name).chmod(0o755)
     calls = tmp_path / "calls"
     squid_log = tmp_path / "squid.log"
-    squid_log.touch()
+    calls.write_text("")
+    squid_log.write_text("")
     result = subprocess.run(
         ["/bin/bash", str(test_dir / "deploy-and-test-squid.sh"), *args],
         env={
@@ -82,6 +83,7 @@ def _run(tmp_path: Path, args: list[str], stop_at: str = "", how: str = "fail"):
         timeout=60,
         start_new_session=True,  # keeps TERM away from pytest
     )
+    assert "Deleted what this run applied." not in result.stdout
     key_left = any(tmp_path.rglob("squid-ca-key.pem"))
     return result.returncode, calls.read_text().splitlines(), key_left
 
@@ -168,3 +170,15 @@ def test_successful_run_cleans_up_unless_told_not_to(
     assert code == 0
     assert _made(calls, deletes) == ([] if skip_cleanup else deletes)
     assert key_left is (skip_cleanup and args == SSL_BUMP)
+
+
+def test_ssl_runs_keep_separate_certificate_directories(tmp_path: Path) -> None:
+    code, _, _ = _run(tmp_path, [*SSL_BUMP, "--skip-cleanup"])
+    assert code == 0
+    (first_key,) = tmp_path.rglob("squid-ca-key.pem")
+
+    code, _, _ = _run(tmp_path, [*SSL_BUMP, "--skip-cleanup"])
+    assert code == 0
+    keys = list(tmp_path.rglob("squid-ca-key.pem"))
+    assert first_key in keys
+    assert len({key.parent for key in keys}) == 2
