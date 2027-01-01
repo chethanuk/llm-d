@@ -15,7 +15,7 @@ mkdir -p "$STUB_DIR"
 # The script runs under env -i with PATH set to this directory only: the stub
 # kubectl plus links to the tools it needs. It cannot reach a real kubectl,
 # kubeconfig or an exported kubectl function.
-for tool in bash env cat dirname grep awk sed tail sleep seq wc; do
+for tool in bash cat dirname grep awk sed tail sleep seq; do
   tool_path="$(type -P "$tool")"
   if [[ "$tool_path" != /* ]]; then
     tool_path="$PWD/$tool_path"
