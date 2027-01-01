@@ -38,6 +38,10 @@ def _run_step(tmp_path: Path, tree: str) -> subprocess.CompletedProcess[str]:
     if tree == "empty":
         # A lister that exits 0 without printing anything.
         (tmp_path / LISTER).write_text("")
+    if tree == "partial":
+        (tmp_path / LISTER).write_text(
+            "import sys\nprint('example.com/image:v1')\nsys.exit('lister stopped early')\n"
+        )
     if tree == "broken":
         bad = tmp_path / IMAGES / "broken" / "kustomization.yaml"
         bad.parent.mkdir()
@@ -71,8 +75,10 @@ def _run_step(tmp_path: Path, tree: str) -> subprocess.CompletedProcess[str]:
         # The lister crashes on the malformed file; the step must not pass on an empty list.
         ("broken", False, "yaml.parser.ParserError"),
         ("empty", False, "::error::No component images listed"),
+        # Some output does not hide the failed exit status.
+        ("partial", False, "lister stopped early"),
     ],
-    ids=["valid-components", "malformed-kustomization", "no-images-listed"],
+    ids=["valid-components", "malformed-kustomization", "no-images-listed", "fails-after-output"],
 )
 def test_verify_step_fails_without_image_list(
     tmp_path: Path, tree: str, passes: bool, error: str
