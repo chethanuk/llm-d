@@ -218,8 +218,8 @@ if [[ ${BUILD_PUSH} == true ]]; then
     exit 0
 fi
 
-trap cleanup EXIT
 setup_context
+trap cleanup EXIT
 
 if [[ "${MODE}" == "http" ]]; then
     deploy_squid
