@@ -28,17 +28,19 @@ fi
 elapsed=0
 while true; do
   echo "--- Checking pods (elapsed: ${elapsed}s, timeout: ${TIMEOUT}s) ---"
-  kubectl get pods -l "${LABEL}" -n "${NAMESPACE}"
+  kubectl get pods -l "${LABEL}" -n "${NAMESPACE}" || true
 
-  total=$(kubectl get pods -l "${LABEL}" -n "${NAMESPACE}" --field-selector="${UNFINISHED}" --no-headers 2>/dev/null | wc -l | tr -d '[:space:]')
-  ready=$(kubectl get pods -l "${LABEL}" -n "${NAMESPACE}" --field-selector="${UNFINISHED}" -o jsonpath='{range .items[*]}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' 2>/dev/null | grep -c "True" || true)
-  ready=$(echo "${ready}" | tr -d '[:space:]')
+  # A failed query gives no counts to report or to judge.
+  if total=$(kubectl get pods -l "${LABEL}" -n "${NAMESPACE}" --field-selector="${UNFINISHED}" -o name | wc -l | tr -d '[:space:]') &&
+    states=$(kubectl get pods -l "${LABEL}" -n "${NAMESPACE}" --field-selector="${UNFINISHED}" -o jsonpath='{range .items[*]}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}'); then
+    ready=$(grep -c "True" <<<"${states}" || true)
 
-  echo "----> Ready: ${ready}/${total}"
+    echo "----> Ready: ${ready}/${total}"
 
-  if [[ "${total}" -gt 0 && "${ready}" -eq "${total}" ]]; then
-    echo "All pods are ready!"
-    exit 0
+    if [[ "${total}" -gt 0 && "${ready}" -eq "${total}" ]]; then
+      echo "All pods are ready!"
+      exit 0
+    fi
   fi
 
   if [[ "${elapsed}" -ge "${TIMEOUT}" ]]; then
