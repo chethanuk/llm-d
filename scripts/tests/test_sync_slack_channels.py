@@ -96,6 +96,7 @@ def test_workflow_display_name_raises_on_malformed_yaml(tmp_path):
         pytest.param("back\\slash", id="backslash"),
         pytest.param("Nightly - A: B # x", id="colon-and-hash"),
         pytest.param("Foo", id="plain"),
+        pytest.param("Nightly \U0001F680", id="non-bmp"),
     ],
 )
 def test_generated_trigger_list_round_trips_name(name):
