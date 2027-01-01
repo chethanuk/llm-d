@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OVERLAY_ROOT = ROOT / "guides/pd-disaggregation/modelserver/xpu/vllm"
 OVERLAYS = ["", "base", "rdma"]
 MODEL = "Qwen/Qwen3-0.6B"
+FLAGS = ["--enable-auto-tool-choice", "--tool-call-parser", "--reasoning-parser"]
 
 
 def render(overlay: str) -> str:
@@ -40,10 +41,17 @@ def render(overlay: str) -> str:
 
 
 def serve_tokens(argv: list[str]) -> list[str]:
-    """Split "--flag=value" so it reads the same as "--flag value"."""
+    """Split "--flag=value" and spell option names the way vLLM's argparse reads them."""
     tokens = []
     for arg in argv:
-        tokens += arg.split("=", 1) if arg.startswith("--") else [arg]
+        if not arg.startswith("--"):
+            tokens.append(arg)
+            continue
+        name, *value = arg.split("=", 1)
+        # Underscores and unique prefixes name the same option.
+        name = name.replace("_", "-")
+        full = [flag for flag in FLAGS if flag.startswith(name)]
+        tokens += [full[0] if len(full) == 1 else name, *value]
     return tokens
 
 
@@ -64,6 +72,6 @@ def test_qwen3_pd_xpu_vllm_overlay_enables_tool_and_reasoning_parsers(
         tokens = serve_tokens(argv)
 
         assert argv[:3] == ["vllm", "serve", MODEL], role
-        assert argv.count("--enable-auto-tool-choice") == 1, role
+        assert tokens.count("--enable-auto-tool-choice") == 1, role
         assert flag_values(tokens, "--tool-call-parser") == ["hermes"], role
         assert flag_values(tokens, "--reasoning-parser") == ["qwen3"], role
