@@ -135,26 +135,31 @@ deploy_squid() {
     success "multimedia-downloader is ready."
 }
 
-# squid_log_entries <url>: prints the access log entries whose URL field is url.
-# Reads the one running squid pod, so a previous rollout's log cannot satisfy the
-# check. Fails if there is not exactly one such pod or its log cannot be read.
-squid_log_entries() {
+# squid_pod: prints the name of the one running squid pod. Fails if there is not
+# exactly one, so a previous rollout's log cannot satisfy the check.
+squid_pod() {
     local pods
     pods=$(kubectl get pod -l app=multimedia-downloader --field-selector=status.phase=Running -o go-template='{{range .items}}{{if not .metadata.deletionTimestamp}}{{.metadata.name}} {{end}}{{end}}') || return 1
     read -ra pods <<<"${pods}"
     ((${#pods[@]} == 1)) || return 1
-    kubectl logs "${pods[0]}" -c squid | awk -v url="$1" '$7 == url'
+    echo "${pods[0]}"
 }
 
-# squid_log_line <url> <seen>: prints the latest entry for url once more than seen
-# entries exist. Polls because the entry is written when the request completes,
-# and an earlier request's entry for the url is already there. Returns 1 if no new
-# entry shows up, 2 if the log could not be read at all.
+# squid_log_entries <pod> <url>: prints the pod's access log entries whose URL
+# field is url. Fails if the log cannot be read.
+squid_log_entries() {
+    kubectl logs "$1" -c squid | awk -v url="$2" '$7 == url'
+}
+
+# squid_log_line <pod> <url> <seen>: prints the pod's latest entry for url once
+# more than seen entries exist. Polls because the entry is written when the
+# request completes, and an earlier request's entry for the url is already there.
+# Returns 1 if no new entry shows up, 2 if the log could not be read at all.
 squid_log_line() {
-    local url="$1" seen="$2" entries i read_ok=false
+    local pod="$1" url="$2" seen="$3" entries i read_ok=false
     for ((i = 0; i < 10; i++)); do
         ((i == 0)) || sleep 0.5
-        entries=$(squid_log_entries "${url}") || continue
+        entries=$(squid_log_entries "${pod}" "${url}") || continue
         read_ok=true
         if (($(grep -c . <<<"${entries}" || true) > seen)); then
             tail -n 1 <<<"${entries}"
@@ -170,8 +175,9 @@ squid_log_line() {
 assert_squid_status() {
     local expected="$1" url="$2"; shift 2
 
-    local entries seen log_line rc=0
-    if ! entries=$(squid_log_entries "${url}"); then
+    local pod entries seen log_line rc=0
+    # One pod for the whole check: a replacement pod's log may hold older entries.
+    if ! pod=$(squid_pod) || ! entries=$(squid_log_entries "${pod}" "${url}"); then
         error "Could not read the squid log before requesting ${url}"
         return 1
     fi
@@ -182,7 +188,7 @@ assert_squid_status() {
         return 1
     fi
 
-    log_line=$(squid_log_line "${url}" "${seen}") || rc=$?
+    log_line=$(squid_log_line "${pod}" "${url}" "${seen}") || rc=$?
     if ((rc == 2)); then
         error "Could not read the squid log after requesting ${url}"
         return 1

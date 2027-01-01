@@ -39,6 +39,12 @@ case "$1" in
     exit 0
     ;;
   get)
+    # After the first lookup, pod-replaced returns a pod with entries of its own.
+    if [[ "$STUB_SCENARIO" == pod-replaced && -e "${STUB_STATE}/looked-up" ]]; then
+      printf 'multimedia-downloader-def '
+      exit 0
+    fi
+    : > "${STUB_STATE}/looked-up"
     printf 'multimedia-downloader-abc '
     # Without the Running filter, a pod that is not running is returned too.
     if [[ "$STUB_SCENARIO" == two-running-pods || " $* " != *" --field-selector=status.phase=Running "* ]]; then
@@ -58,6 +64,7 @@ case "$1" in
     echo "1734489999.000 0 10.0.0.9 TCP_MISS/200 10 GET http://example.com/other - HIER_DIRECT/5.6.7.8 text/plain"
     case "${STUB_SCENARIO}:${requests}" in
       logs-read-fails:*) exit 1 ;;
+      pod-replaced:*) [[ "$2" == multimedia-downloader-abc ]] || { echo "$miss"; echo "$hit"; } ;;
       logs-fail-after-request:0) ;;
       logs-fail-after-request:*) exit 1 ;;
       logs-fail-once-after-request:2) (( poll == 1 )) && exit 1; echo "$miss"; echo "$hit" ;;
@@ -93,6 +100,7 @@ cases=(
   "other-url-hit-only|nonzero|No new squid log entry|2"
   "miss-twice|nonzero|Expected 'TCP_.*HIT' in squid log but got|2"
   "stale-miss-never-relogged|nonzero|No new squid log entry|1"
+  "pod-replaced|nonzero|No new squid log entry|1"
   "two-running-pods|nonzero|Could not read the squid log before requesting|0"
   "logs-read-fails|nonzero|Could not read the squid log before requesting|0"
   "logs-fail-after-request|nonzero|Could not read the squid log after requesting|1"
