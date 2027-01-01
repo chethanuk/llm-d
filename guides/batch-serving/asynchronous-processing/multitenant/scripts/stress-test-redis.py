@@ -74,12 +74,13 @@ def send_background_load(igw_url, model_name, duration_sec=60, concurrency=6):
             done = [f for f in futures if f.done()]
             for f in done:
                 futures.remove(f)
-                req_count += 1
+                req_count += f.result()
             time.sleep(0.2)
         for f in as_completed(futures):
-            req_count += 1
+            req_count += f.result()
 
     print(f"[*] Background saturation load finished. Completed {req_count} completions.")
+    return req_count
 
 def publish_redis_queue(namespace, redis_deploy, queue_name, team, model_name, count, ttl=300):
     now = int(time.time())
@@ -114,8 +115,9 @@ def publish_redis_queue(namespace, redis_deploy, queue_name, team, model_name, c
 
         cmd = ["kubectl", "-n", namespace, "exec", "-i", redis_deploy, "--", "redis-cli", "ZADD", queue_name] + zadd_args
         res = subprocess.run(cmd, capture_output=True, text=True)
-        if res.returncode != 0:
-            print(f"[!] Error publishing to {queue_name}: {res.stderr.strip()}")
+        if res.returncode != 0 or res.stdout.strip() != str(chunk_end - chunk_start):
+            detail = res.stderr.strip() or res.stdout.strip() or "empty Redis response"
+            print(f"[!] Error publishing to {queue_name}: expected {chunk_end - chunk_start} additions, got {detail}")
             return False
 
     return True
@@ -127,6 +129,7 @@ def publish_traffic(namespace, redis_deploy, model):
         ("team-batch", "batch", 30),
     ]
     print(f"[*] Publishing multi-tenant requests across 3 Redis SortedSet queues...")
+    enqueued = 0
     with ThreadPoolExecutor(max_workers=3) as executor:
         futures = {
             executor.submit(
@@ -139,8 +142,10 @@ def publish_traffic(namespace, redis_deploy, model):
                 ok = f.result()
                 if ok:
                     print(f"  [+] Enqueued messages into {q_name}")
+                    enqueued += 1
             except Exception as e:
                 print(f"  [!] Failed {q_name}: {e}")
+    return enqueued == len(queues_spec)
 
 def get_redis_stats(namespace, redis_deploy):
     print("\n[*] Checking Redis Quota Counters & Results:")
@@ -189,8 +194,13 @@ def main():
             bg_future = exec_main.submit(send_background_load, igw_url, args.model, args.duration)
             time.sleep(6)  # allow saturation to reach threshold
             pub_future = exec_main.submit(publish_traffic, args.namespace, args.redis_deploy, args.model)
-            pub_future.result()
-            bg_future.result()
+            published = pub_future.result()
+            completed = bg_future.result()
+        if not published:
+            sys.exit("[!] Publishing failed; see the errors above.")
+
+        if args.duration > 0 and not completed:
+            sys.exit("[!] No background gateway requests succeeded.")
 
         print("[*] Load complete. Allowing 15s for queues to drain...")
         time.sleep(15)
