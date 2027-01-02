@@ -289,10 +289,10 @@ done
 ```
 <!-- guide:verify.tests.rank_metrics end -->
 
-The script prints one line per role: the number of DP ranks that served requests, the requests they served, and the connector prefix-cache hits.
+The script prints one line per role: the number of DP ranks that served requests, the requests they served, and the connector prefix-cache hits. The counts are totals since each pod started, so they include earlier requests.
 
 - **DP/EP**: on NVIDIA GPU and AMD, where each role spans 16 DP ranks, both roles report more than one DP rank. On NVIDIA GPU the router picks a rank per request; on AMD it picks a pod, whose API server picks among its local ranks. The exact counts vary from run to run. On Intel XPU with `INFRA_PROVIDER=base`, the single decode role spans two DP ranks, one TP8 engine per pod, so it reports up to two ranks. With `xpu-ci`, each pod is an independent TP2 replica with one rank.
-- **P/D**: on NVIDIA GPU and AMD, the prefill pods served every request, and the decode pods report connector prefix-cache hits: tokens whose KV cache was transferred from a prefill rank instead of being recomputed. Without disaggregation, the prefill counters stay at zero. Intel XPU serves both phases in each pod, so the script prints only a decode line, with zero connector prefix-cache hits.
+- **P/D**: on NVIDIA GPU and AMD, the prefill line shows served requests, and the decode pods report connector prefix-cache hits: tokens whose KV cache was transferred from a prefill rank instead of being recomputed. Without disaggregation, the prefill counters stay at zero. Intel XPU serves both phases in each pod, so the script prints only a decode line, with zero connector prefix-cache hits.
 
 On NVIDIA GPU and AMD, if you enabled monitoring (`MONITORING=true`), the router also counts its P/D decisions:
 
