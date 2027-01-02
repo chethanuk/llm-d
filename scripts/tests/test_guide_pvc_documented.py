@@ -187,15 +187,16 @@ def test_guide_creates_every_pvc_the_model_server_mounts(
         f"guide ({accelerator}/{infra_provider}, contexts={sorted(contexts)}, "
         f"STUB_PVC={stub_pvc!r}) creates PVC(s) {names}, expected {expected}"
     )
-    if not succeeds:
-        return
-
     overlay = GUIDE_DIR / "modelserver" / accelerator / "vllm" / infra_provider
     modelserver = [
         (i, call)
         for i, call in enumerate(calls)
         if "/modelserver/" in (_flag(call["args"], "-k", "--kustomize") or "")
     ]
+    if not succeeds:
+        assert not modelserver, f"model server applied after a failed step: {modelserver}"
+        return
+
     assert len(modelserver) == 1, f"expected one model server apply -k, got {modelserver}"
     ms_index, ms_call = modelserver[0]
     ms_path = Path(_flag(ms_call["args"], "-k", "--kustomize")).resolve()
