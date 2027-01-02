@@ -50,7 +50,7 @@ def test_support_row_matches_xpu_overlay() -> None:
 
 
 def test_overview_counts_xpu_leaderworkersets() -> None:
-    count = readme_match(r"the Intel XPU configuration uses (\w+) [\w ]*?`LeaderWorkerSet`").group(1)
+    count = readme_match(r"the Intel XPU configuration uses (\w+) aggregated `LeaderWorkerSet`").group(1)
     assert WORDS.get(count) == xpu_facts()["lws_count"], count
 
 
