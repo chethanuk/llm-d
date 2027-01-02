@@ -29,7 +29,7 @@ This guide includes configurations for the following accelerator and model serve
 | NVIDIA GPU | `gpu` | `Qwen/Qwen3-32B` | ✅ validated | 🟡 community | Default. H100 80 GB reference · 2 replicas × TP=2 (4 GPUs) · `INFRA_PROVIDER`: `base`, `gke` |
 | AMD GPU | `amd` | `Qwen/Qwen3-32B` | ✅ validated | ✅ validated | Instinct MI355X · 2 replicas × TP=2 (4 GPUs) |
 | Intel XPU | `xpu` | `Qwen/Qwen3-0.6B` | ✅ validated | 🟡 community | vLLM: Data Center GPU Max 1550+ · SGLang: Arc Pro B60 · 2 replicas × 1 XPU via DRA · fp16 |
-| Google TPU v5p | `tpu/v5p` | `Qwen/Qwen3-32B` | ✅ validated | — | GKE only · 2 replicas × 4 chips (`2x2x1`, TP=4) · vLLM 0.31 · nightly runs on Spot capacity |
+| Google TPU v5p | `tpu/v5p` | `Qwen/Qwen3-32B` | ✅ validated | — | GKE only · 2 replicas × 4 chips (`2x2x1`, TP=4) · vLLM 0.34 · nightly runs on Spot capacity |
 | Google TPU v6e | `tpu/v6` | `Qwen/Qwen3-32B` | 🟡 community | — | GKE only · 2 replicas × 8 chips (`2x4`, TP=8) · Torch TPU vLLM (`torch-tpu-vllm` image, 16k context) · nightly moved to `tpu/v5p` while v6e capacity is unavailable |
 | Google TPU v7 | `tpu/v7` | `Qwen/Qwen3.5-397B-A17B-FP8` | 🟡 community | — | GKE only · 2 replicas × 4 chips (`2x2x1`, DP=2 × TP=4, EP) · Torch TPU vLLM |
 | CPU | `cpu` | `Qwen/Qwen3-1.7B` | 🟡 community | 🟡 community | x86 with AMX (Sapphire Rapids+) · 2 replicas × 64 cores / 64 GiB (SGLang serves the gated `meta-llama/Llama-3.2-3B-Instruct`) |
@@ -61,12 +61,12 @@ The TPU7x overlay runs DP=2 × TP=4 so per-rank KV events are exercised with a s
 
 Precise routing needs the router's token IDs to match the model server's exactly, so the router tokenizes each request with the render endpoint vLLM provides for that API. The tokenizer pool serves these endpoints on the model server's vLLM release:
 
-| API | Router render call | Pool on vLLM 0.30 or later (NVIDIA, AMD, Intel, TPU v5p, CPU; SGLang) | Pool on vLLM 0.29 (TPU v6e, TPU7x) |
-| --- | --- | --- | --- |
-| `/v1/completions` | `/v1/completions/render` | ✅ native | ✅ native |
-| `/v1/chat/completions` | `/v1/chat/completions/render` | ✅ native | ✅ native |
-| `/v1/messages` (Anthropic) | `/v1/messages/render` | ✅ native | ✅ native |
-| `/v1/responses` | `/v1/responses/render` | 🟡 native, preview | ⚠️ legacy fallback |
+| API | Router render call | Tokenizer pool |
+| --- | --- | --- |
+| `/v1/completions` | `/v1/completions/render` | ✅ native |
+| `/v1/chat/completions` | `/v1/chat/completions/render` | ✅ native |
+| `/v1/messages` (Anthropic) | `/v1/messages/render` | ✅ native |
+| `/v1/responses` | `/v1/responses/render` | 🟡 native, preview |
 
 The `token-producer` picks the render path with `vllm.messagesRenderMode` and `vllm.responsesRenderMode` in [`router/precise-prefix-cache-routing.values.yaml`](router/precise-prefix-cache-routing.values.yaml):
 
@@ -74,7 +74,7 @@ The `token-producer` picks the render path with `vllm.messagesRenderMode` and `v
 - `native`: always use the native endpoint, with no fallback; rendering fails if the render endpoint lacks it.
 - `legacy`: translate the request into a chat-completions render call. This path is deprecated and does not guarantee token parity, so some precise matches are lost.
 
-Responses support is a preview: vLLM renders it natively, but the router's token-parity coverage for Responses requests is still in progress. On the TPU v6e and TPU7x pools (vLLM 0.29, no `/v1/responses/render`), `auto` falls back to `legacy` and the router logs a deprecation message. vLLM 0.30 and later serve both APIs and their render endpoints, which the Messages and Responses requests in [Verification](#3-send-test-requests) exercise; with SGLang, whether those APIs are served depends on the SGLang server.
+Responses support is a preview: vLLM renders it natively, but the router's token-parity coverage for Responses requests is still in progress. vLLM 0.30 and later serve both APIs and their render endpoints, which the Messages and Responses requests in [Verification](#3-send-test-requests) exercise; with SGLang, whether those APIs are served depends on the SGLang server.
 
 ## Prerequisites
 
@@ -550,9 +550,10 @@ SGLang has no replay buffer, so its values leave `replaySocketPort` unset. With 
 
 The settings below are commented out in [`router/precise-prefix-cache-routing.values.yaml`](router/precise-prefix-cache-routing.values.yaml): the first under `token-producer`, the others under `kvEventsConfig`. Uncomment them to use them.
 
-- **Render on the model servers** with `vllm.endpointDiscovery` in place of `vllm.url` (vLLM only). The router then sends each render to one `Ready` endpoint of the InferencePool, round-robin, and retries once on another endpoint after a transport error, a timeout, or a 408, 429 or 5xx response; `attemptTimeout: 2s` caps each attempt so the retry has time left.
-  No tokenizer pool is deployed (skip [step 2](#2-deploy-the-tokenizer-pool)) and render capacity follows the fleet, but tokenization then takes CPU and API-server time from the pods that serve inference. vLLM 0.30 and later serve `/v1/*/render` only with `--enable-scale-out`, which the NVIDIA GPU, AMD GPU, Intel XPU and CPU overlays set.
-  The TPU v5p overlay runs vLLM 0.31 without it, so add `--enable-scale-out` to its model server args before switching it to `vllm.endpointDiscovery`.
+- **Render on the model servers** with `vllm.endpointDiscovery` in place of `vllm.url` on the NVIDIA GPU, AMD GPU, Intel XPU and CPU vLLM overlays. These overlays pass `--enable-scale-out`.
+  The router sends each render to one `Ready` endpoint of the InferencePool, round-robin. It retries once on another endpoint after a transport error, a timeout, or a 408, 429 or 5xx response. `attemptTimeout: 2s` caps each attempt so the retry has time left.
+  With endpoint discovery on these overlays, no tokenizer pool exists, so skip [step 2](#2-deploy-the-tokenizer-pool), the [tokenizer pod check](#2-check-rendering) (also when troubleshooting) and the pool's [cleanup](#cleanup) command. Confirm rendering with the [router render check](#4-verify-that-the-router-renders). Render capacity follows the fleet, and tokenization uses CPU and API-server time on the inference pods.
+  The TPU v5p overlay uses the vLLM 0.34 image and does not pass `--enable-scale-out`. Keep its tokenizer pool.
 - **Limit subscriptions to pods that publish events** with `podDiscoveryConfig.podLabelSelector`. The default (empty) selector subscribes to every model server pod in the pool. In a pool where some pods publish no KV events, such as decode-only pods in a prefill/decode deployment, set a selector (for example `llm-d.ai/role=prefill`) so the router does not dial those pods and retry indefinitely. Pods that stop matching lose their subscriber and their index entries. An invalid selector fails router startup.
 - **Warm the index from a vLLM snapshot (experimental)** with `podDiscoveryConfig.snapshotSocketPort`. A subscriber that joins mid-stream, sees its engine restart, or misses events loads the pod's KV-event snapshot in place of a full replay, so a late-starting router covers each pod's whole cache, not
   just its replay window. The export briefly stalls the engine, for a time that grows with the cache size. This requires vLLM's KV-event snapshot support ([vllm-project/vllm#57789](https://github.com/vllm-project/vllm/pull/57789)), which is not in a vLLM release yet. Upgrade the router before setting
@@ -591,7 +592,7 @@ endpoint and the KV-index lookups (`index_lookup` and related spans). Spans for 
 
 This section collects what an operator needs to run this guide beyond a demo. The settings it refers to are explained in the sections above.
 
-- **Supported path.** vLLM 0.30 on NVIDIA GPU is the reference: it is validated nightly. Every vLLM overlay enables index recovery through replay; SGLang does not. AMD GPU and Intel XPU are validated nightly; TPU v5p is validated nightly on vLLM 0.31. See [Supported Accelerators and Model Servers](#supported-accelerators-and-model-servers) and [Supported APIs](#supported-apis).
+- **Supported path.** vLLM 0.34 on NVIDIA GPU is the reference: it is validated nightly. Every vLLM overlay enables index recovery through replay; SGLang does not. AMD GPU and Intel XPU are validated nightly. The TPU v5p nightly uses the vLLM 0.34 image. See [Supported Accelerators and Model Servers](#supported-accelerators-and-model-servers) and [Supported APIs](#supported-apis).
 - **Router replicas.** Run one router replica (see the note under [Supported Accelerators and Model Servers](#supported-accelerators-and-model-servers)). A router restart therefore routes from a partial index until replay completes and, on a warm fleet, until prefixes stored before the replay window are evicted and stored again (see [Index recovery](#index-recovery)).
 - **Metrics to watch.** Alert when a pod's `llm_d_epp_kv_cache_events_messages_received_total` rate is zero while it serves traffic (this catches a pod that is up but publishes on the wrong port or topic, which `active_subscribers` does not, since it counts subscribers that are still retrying), when `llm_d_epp_kv_cache_events_zmq_errors_total` rises for a pod, and when `llm_d_epp_kv_cache_events_pool_queue_depth` keeps growing.
   `active_subscribers` is not a health check: the router creates exactly one subscriber per pod `podLabelSelector` matches, so it equals that count by construction and a wrong selector still passes. Instead, compare it with the number of pods that run with `--kv-events-config`.
