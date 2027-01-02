@@ -27,8 +27,8 @@ import guide  # noqa: E402
 GUIDE_DIR = REPO_ROOT / "guides/wide-ep"
 NAMESPACE = "pvc-test-ns"
 
-# `get` prints nothing and exits 0 (absent, as with --ignore-not-found) unless
-# STUB_PVC=exists|error. Each non-dry-run apply|create call claims the next free
+# `get` of an absent claim exits 0 only with --ignore-not-found, as kubectl does;
+# STUB_PVC=exists|error overrides it. Each non-dry-run apply|create call claims the next free
 # $CAPTURE/NNNN dir with an atomic mkdir, then writes its argv (NUL-separated) to
 # args and its -f manifests to yaml. Dry runs only feed pipelines, so skip them.
 KUBECTL_STUB = """#!/usr/bin/env bash
@@ -38,6 +38,7 @@ case "$1" in
     case "${STUB_PVC:-}" in
       exists) echo persistentvolumeclaim/model-pvc ;;
       error) echo "error: the server is currently unable to handle the request" >&2; exit 1 ;;
+      *) [[ " $* " == *" --ignore-not-found "* ]] || { echo "Error from server (NotFound)" >&2; exit 1; } ;;
     esac
     exit 0 ;;
   apply|create) ;;
