@@ -43,3 +43,18 @@ def test_modelexpress_base_image_lookup_uses_existing_component():
         "the documented GPU vLLM component must provide a complete "
         "REPLACE_MODEL_SERVER_IMAGE entry"
     )
+
+
+def test_modelexpress_patches_do_not_set_vllm_rpc_timeout():
+    # vLLM does not read this name, and strict environment validation rejects it.
+    patches = sorted(
+        (REPO_ROOT / "guides/modelexpress-p2p/modelserver").rglob("patch-*.yaml")
+    )
+    assert patches, "no ModelExpress patches found"
+
+    offenders = [
+        str(patch.relative_to(REPO_ROOT))
+        for patch in patches
+        if "VLLM_RPC_TIMEOUT" in patch.read_text()
+    ]
+    assert not offenders, f"VLLM_RPC_TIMEOUT is set in: {offenders}"
