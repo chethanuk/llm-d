@@ -56,5 +56,6 @@ def test_overview_counts_xpu_leaderworkersets() -> None:
 
 def test_verification_note_counts_xpu_ranks() -> None:
     facts = xpu_facts()
-    note = readme_match(r"On Intel XPU with `INFRA_PROVIDER=base`, [^.]*?(\w+) DP ranks, one TP(\d+) engine per pod")
-    assert (WORDS.get(note.group(1)), int(note.group(2))) == (facts["dp"], facts["tp"]), note.group(0)
+    note = readme_match(r"On Intel XPU with `INFRA_PROVIDER=base`, [^.]*?(\w+) DP ranks, one TP(\d+) engine per pod, so it reports up to (\w+) ranks")
+    ranks = (WORDS.get(note.group(1)), WORDS.get(note.group(3)))
+    assert (ranks, int(note.group(2))) == ((facts["dp"], facts["dp"]), facts["tp"]), note.group(0)
