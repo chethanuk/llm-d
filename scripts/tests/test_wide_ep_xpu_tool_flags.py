@@ -74,7 +74,9 @@ def launch_argv(container: dict) -> list[str]:
     for line in block[:-1]:
         assert line.endswith(" \\") and not line.endswith("\\\\"), repr(line)
     assert not block[-1].endswith("\\"), repr(block[-1])
-    command = EXPANSION.sub("X", "".join(line.removesuffix("\\") for line in block))
+    # Literal container env values reach vLLM, so a flag inside one counts. The rest stand as X.
+    env = {e["name"]: e["value"] for e in container.get("env", []) if "value" in e}
+    command = EXPANSION.sub(lambda m: env.get(m[0][2:-1], "X"), "".join(line.removesuffix("\\") for line in block))
     assert PLAIN.fullmatch(command), command
     argv = command.split()
     assert argv[0] == "exec", argv
