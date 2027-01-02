@@ -22,7 +22,6 @@ scripts/matrix_common.py.
 
 import argparse
 import difflib
-import json
 import re
 import sys
 from pathlib import Path
@@ -176,9 +175,8 @@ def generate_trigger_list(mapping: dict, on_disk: dict[str, str]) -> str:
     Skipped workflows are omitted: keeping them would spend trigger entries on
     runs the notifier then discards.
 
-    Names are written as JSON strings, which YAML reads as double-quoted
-    scalars, so a name containing ':', '#', '"' or '\\' cannot change the
-    meaning of the generated YAML.
+    Names are written as one-line double-quoted YAML scalars, so quotes,
+    ':', '#', backslashes and control characters read back unchanged.
     """
     names = sorted(
         on_disk[file_name]
@@ -186,7 +184,8 @@ def generate_trigger_list(mapping: dict, on_disk: dict[str, str]) -> str:
         for file_name in (files or [])
         if file_name in on_disk
     )
-    return "\n".join(f"{ITEM_INDENT}- {json.dumps(name, ensure_ascii=False)}" for name in names)
+    quoted = (yaml.dump(name, default_style='"', width=float("inf")).rstrip("\n") for name in names)
+    return "\n".join(f"{ITEM_INDENT}- {name}" for name in quoted)
 
 
 def read_notify_workflow() -> str:

@@ -97,10 +97,14 @@ def test_workflow_display_name_raises_on_malformed_yaml(tmp_path):
         pytest.param("Nightly - A: B # x", id="colon-and-hash"),
         pytest.param("Foo", id="plain"),
         pytest.param("Nightly \U0001F680", id="non-bmp"),
+        pytest.param("A\x7fB", id="delete-char"),
+        pytest.param("A\x85B", id="next-line-char"),
+        pytest.param("Nightly " * 20, id="long"),
     ],
 )
 def test_generated_trigger_list_round_trips_name(name):
     mapping = {"channels": {"#c": ["wf.yaml"]}}
     on_disk = {"wf.yaml": name}
     out = sync.generate_trigger_list(mapping, on_disk)
+    assert "\n" not in out
     assert yaml.safe_load("workflows:\n" + out)["workflows"] == [name]
