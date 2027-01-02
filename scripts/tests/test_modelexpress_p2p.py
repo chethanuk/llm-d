@@ -48,7 +48,7 @@ def test_modelexpress_base_image_lookup_uses_existing_component():
 def test_modelexpress_patches_do_not_set_vllm_rpc_timeout():
     # vLLM does not read this name, and strict environment validation rejects it.
     patches = sorted(
-        (REPO_ROOT / "guides/modelexpress-p2p/modelserver").rglob("patch-*.yaml")
+        (REPO_ROOT / "guides/modelexpress-p2p/modelserver").rglob("*.yaml")
     )
     assert patches, "no ModelExpress patches found"
 
