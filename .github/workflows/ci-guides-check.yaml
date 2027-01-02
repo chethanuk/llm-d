@@ -47,6 +47,7 @@ jobs:
               - 'scripts/guide.py'
               - 'scripts/matrix_common.py'
               - 'scripts/seed-release-badges.py'
+              - 'scripts/sync-slack-channels.py'
               - 'scripts/tests/**'
               - '.github/scripts/nightly-e2e-verification/**'
               - 'docs/operations/validation/smoke-test/**'
