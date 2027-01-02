@@ -81,6 +81,9 @@ spec:
                   --data-parallel-hybrid-lb \
                   --enable-expert-parallel \
                   --all2all-backend allgather_reducescatter \
+                  --enable-auto-tool-choice \
+                  --tool-call-parser=hermes \
+                  --reasoning-parser=qwen3 \
                   --disable-access-log-for-endpoints=/health,/metrics,/v1/models \
                   --shutdown-timeout 45
             env:
