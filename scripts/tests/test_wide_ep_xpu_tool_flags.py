@@ -23,9 +23,12 @@ VLLM_ARGS = ("--enable-auto-tool-choice", "--tool-call-parser=hermes", "--reason
 # vLLM accepts both spellings to turn auto tool choice back off.
 DISABLE_ARGS = ("--disable-auto-tool-choice", "--no-enable-auto-tool-choice")
 PROTECTED = {arg.split("=", 1)[0] for arg in VLLM_ARGS + DISABLE_ARGS}
-# The launch block may only expand ${NAME} and $((NAME * NAME)); anything else in it
-# (operators, redirections, quotes, comments, brace expansion) could change the argv vLLM gets.
-EXPANSION = re.compile(r"\$\{[A-Z_]+\}|\$\(\([A-Z_ *]+\)\)")
+# The launch block may only use these expansions; anything else in it (another variable,
+# operators, redirections, quotes, comments, brace expansion) could change the argv vLLM gets.
+EXPANSION = re.compile(
+    r"\$\{(?:GPU_MEMORY_UTILIZATION|MAX_MODEL_LEN|TP_SIZE|DP_SIZE_LOCAL|LWS_LEADER_ADDRESS|START_RANK)\}"
+    r"|\$\(\(LWS_GROUP_SIZE \* DP_SIZE_LOCAL\)\)"
+)
 PLAIN = re.compile(r"[\w ./:=,-]*")
 
 
