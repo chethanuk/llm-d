@@ -36,8 +36,6 @@ spec:
               value: "auto"
             - name: HF_HUB_CACHE
               value: "/models"
-            - name: VLLM_RPC_TIMEOUT
-              value: "7200000"
             - name: HF_TOKEN
               valueFrom:
                 secretKeyRef:
